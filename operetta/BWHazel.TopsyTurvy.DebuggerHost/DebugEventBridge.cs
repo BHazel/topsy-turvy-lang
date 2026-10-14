@@ -13,9 +13,16 @@ namespace BWHazel.TopsyTurvy.DebuggerHost;
 /// <param name="session">The session to observe.</param>
 /// <param name="responseRouter">The route used to send each translated event.</param>
 /// <remarks>
+/// <para>
+/// An unhandled runtime error is reported as one <c>stderr</c> category <c>output</c> event per diagnostic, then an
+/// <c>exited</c> event whose exit code is 1 when there were errors, before the final <c>terminated</c> event.  This
+/// matches the CLI console, and without it a crashed run would look the same as a successful one.
+/// </para>
+/// <para>
 /// Constructed and subscribed explicitly from <see cref="DebugAdapterHost.RunAsync"/> rather than an automatic
 /// lifecycle hook, since sending a DAP event only needs <see cref="IResponseRouter.SendNotification(MediatR.IRequest)"/>
 /// underneath, which <c>JsonRpcServer</c> already implements directly.
+/// </para>
 /// </remarks>
 internal sealed class DebugEventBridge(DebugSession session, IResponseRouter responseRouter)
 {

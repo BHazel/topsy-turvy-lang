@@ -14,7 +14,7 @@ The _Operetta_ implementation of Topsy Turvy uses standard conventions in progra
 * Standard Library and external functions undergo [**Function Binding**](./function-binding.md) so they are available to code during execution.
 * The checked AST can then be run in a [**Runtime**](./runtime.md) environment, such as by the Interpreter, as an actual running programme.
 
-Additionally, the AST can undergo [**Analysis**](./analysis.md) to provide useful information and rich experiences when working with code, exposed to editors and tools via a [**Language Server**](./language-server.md) or even regenerate valid Topsy Turvy source code.
+Additionally, the AST can undergo [**Analysis**](./analysis.md) to provide useful information and rich experiences when working with code, exposed to editors and tools via a [**Language Server**](./language-server.md) or even regenerate valid Topsy Turvy source code.  A running programme can also be paused and inspected through the [**Debugger**](./debugger.md), which observes the Runtime rather than replacing it.
 
 ```mermaid
 flowchart LR
@@ -27,10 +27,12 @@ flowchart LR
     R["Runtime"]
     A["Analysis"]
     LS["Language Server"]
+    D["Debugger"]
 
     G --> PP --> P --> AST
     AST --> TC --> FB --> R
     AST --> A --> LS
+    R --> D
 
     click G "./grammar"
     click PP "./pre-processor"
@@ -41,4 +43,5 @@ flowchart LR
     click R "./runtime"
     click A "./analysis"
     click LS "./language-server"
+    click D "./debugger"
 ```

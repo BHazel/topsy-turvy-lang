@@ -11,6 +11,13 @@ namespace BWHazel.TopsyTurvy.DebuggerHost;
 /// <summary>
 /// Builds and runs the Debug Adapter Protocol server over stdio.
 /// </summary>
+/// <remarks>
+/// Built on the generic <c>OmniSharp.Extensions.JsonRpc.JsonRpcServer</c> because
+/// <c>OmniSharp.Extensions.DebugAdapter</c>, unlike its language server counterpart, has no top-level server type.
+/// <c>JsonRpcServer.From</c> opens the connection and starts reading input as part of construction, so the server
+/// must not be initialised a second time: that opens a second read loop over the same pipe, which intermittently
+/// crashes with a concurrent reads or writes error when two client messages arrive close together.
+/// </remarks>
 public static class DebugAdapterHost
 {
     /// <summary>
