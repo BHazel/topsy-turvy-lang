@@ -249,6 +249,9 @@ leaked into a layer that is supposed to be generic.
 
 ### 3h. VS Code TextMate grammar (`extensions/vscode/topsy-turvy`)
 
+(Also mirror any change into `extensions/vim/syntax/utopir.vim`, the Vim
+regex port, and run `vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim`.)
+
 UtopIR has no language server, so `.utopir` files get syntax highlighting
 purely from a TextMate grammar — `extensions/vscode/topsy-turvy/syntaxes/utopir.tmLanguage.json`
 (`scopeName: "source.utopir"`). It is organised one `repository` group per
@@ -376,7 +379,8 @@ This is the last step, after everything else is green:
   change touched.
 * **§1 File Inventory** — add or update rows for any new or significantly
   changed files, including `specifications/UtopIR.ebnf` and, if touched,
-  `extensions/vscode/topsy-turvy/syntaxes/utopir.tmLanguage.json`.
+  `extensions/vscode/topsy-turvy/syntaxes/utopir.tmLanguage.json` and
+  `extensions/vim/syntax/utopir.vim`.
 * **Baseline counts** — update test numbers to reflect the new passing
   total for `BWHazel.TopsyTurvy.UtopIR.Tests` and
   `BWHazel.TopsyTurvy.UtopIR.E2ETests`.
