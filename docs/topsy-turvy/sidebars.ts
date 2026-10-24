@@ -55,6 +55,7 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'concepts/type-checker'},
         {type: 'doc', id: 'concepts/function-binding'},
         {type: 'doc', id: 'concepts/runtime'},
+        {type: 'doc', id: 'concepts/debugger'},
         {type: 'doc', id: 'concepts/analysis'},
         {type: 'doc', id: 'concepts/language-server'},
       ],

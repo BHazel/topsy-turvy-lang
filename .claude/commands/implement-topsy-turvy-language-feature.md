@@ -163,6 +163,21 @@ cd extensions/vscode/topsy-turvy && npm run test:grammar
 All four snapshot files must pass. If a snapshot changes legitimately, update
 it with `vscode-tmgrammar-test --updateSnapshot`.
 
+### 3i. Vim syntax: `extensions/vim/syntax/topsy.vim`
+
+The Vim and Neovim plugin carries its own regex port of the TextMate grammar.
+Mirror every change made in 3h into `extensions/vim/syntax/topsy.vim`, keeping
+the same semantic grouping. Vim resolves a tie at the same column in favour of
+the rule defined *later*, so the order is the reverse of the TextMate file:
+short or general rules first, longer phrases (e.g. `WITH DISTRICT` after
+`WITH`) after them. If the keyword changes indentation depth, also update the
+keyword lists in `extensions/vim/indent/topsy.vim`, which mirror
+`SourceFormatter`. Add an assertion to `extensions/vim/tests/run.vim` and run,
+from the repository root:
+```
+vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim
+```
+
 ### 3i. Apple app keyword list: `apps/apple/TopsyTurvy/Theatre/Editor/TopsyTurvyKeywords.swift`
 
 This is a fourth hand-maintained keyword mirror, alongside `KeywordData.Keywords` (3b), the Monaco tokenizer's
