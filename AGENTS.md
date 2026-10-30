@@ -109,6 +109,15 @@ The following keywords appeared in earlier drafts and versions of the language a
 | `IS HENCEFORTH A` | `AS IT WERE` | In-place type cast (removed in v0.5.0; use expression cast `AS IT WERE <expr> AS A <type>` instead) |
 | `JUST SO` | *(removed)* | Implicit result variable (removed in v0.5.0; standalone expression statements now produce a warning) |
 
+### Git Working Tree and Staged Changes
+
+Staged changes in the index are the user's own record of what has been reviewed and what belongs in each commit; losing them forces a re-review and can make a clean commit impossible to recover.  Treat the index as the user's work.
+
+* **Avoid `git stash` where possible.**  To see how the code behaved before a change, for example to confirm a bug is pre-existing, use `git worktree add <path> HEAD` in the scratchpad directory and build and run there, or read the original with `git show HEAD:<path>`.  Neither touches the working tree or the index.
+* **If a stash is unavoidable, preserve the index.**  Record `git status --short` first, run `git stash push`, and restore with `git stash pop --index`, never a plain `git stash pop`, which restores file contents but silently unstages everything that was staged.  Untracked files are not stashed unless `-u` is given, and `-u` should not be used without a clear need.
+* **Check afterwards.**  Run `git status --short` again and confirm the first column (the staged state) matches what was recorded.  If `--index` reports a conflict, or the staged state differs, stop and tell the user immediately with the exact commands run; do not attempt to repair the index by guesswork.
+* **Do not run `git add`, `git reset`, `git checkout -- <path>` or `git restore` unprompted.**  They change the index or discard working-tree edits.  Commit only when asked.
+
 ### Specific Files
 
 * **`DEVELOPMENT.md`:** The current development state, which is a summary of the latest changes from the last coding session.
