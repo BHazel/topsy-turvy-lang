@@ -120,7 +120,7 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)]);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)], LiteralType.Integer);
 
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [arrayArgument], io);
 
@@ -139,7 +139,7 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")]);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")], LiteralType.Integer);
 
         Should.Throw<TopsyTurvyRuntimeException>(() => invoker.Invoke(descriptor, [arrayArgument], io));
     }

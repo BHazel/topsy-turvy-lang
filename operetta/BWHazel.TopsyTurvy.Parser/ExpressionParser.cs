@@ -35,9 +35,9 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// and the match fails as <c>STANDING</c> on its own is not a valid type keyword.
 /// </para>
 /// <para>
-/// <c>ParameterOrReturnTypeKeyword</c> builds on <c>TypeKeyword</c> to also accept <c>LITTLE LIST OF &lt;type&gt;</c>
-/// in a function parameter or return-type position, without the mutability modifier or size clause a full
-/// array variable declaration allows.
+/// <c>ParameterOrReturnTypeKeyword</c> builds on <c>TypeKeyword</c> to also accept <c>LITTLE LIST OF &lt;type&gt;</c> and
+/// <c>GALLERY PICTURE OF &lt;type&gt;</c> in a function parameter or return-type position.  It returns the type together with
+/// the array element type or pointer pointee type, whichever applies.
 /// </para>
 /// <para>
 /// ### Operators
@@ -741,26 +741,27 @@ public static class ExpressionParser
             .Value(LiteralType.Null));
 
     /// <summary>
-    /// Parses a parameter or return type annotation, which may be a scalar <see cref="TypeKeyword"/> or an
-    /// array type (<c>LITTLE LIST OF &lt;type&gt;</c>).
+    /// Parses a parameter or return type annotation, which may be a scalar <see cref="TypeKeyword"/>, an
+    /// array type (<c>LITTLE LIST OF &lt;type&gt;</c>) or a pointer type (<c>GALLERY PICTURE OF &lt;type&gt;</c>).
     /// </summary>
     /// <remarks>
-    /// <para>
     /// Used by <see cref="StatementParser.ParameterList"/> and the <c>TO FIND</c> return-type clause of
-    /// <see cref="StatementParser.FunctionDefinition"/>. Unlike <see cref="StatementParser.ArrayDeclaration"/>,
-    /// this position has no mutability modifier or size clause: a parameter or return type is either a plain
-    /// scalar type or <c>LITTLE LIST OF &lt;type&gt;</c>, nothing else.
-    /// </para>
-    /// <para>
-    /// Pointer types are not currently supported here.
-    /// </para>
+    /// <see cref="StatementParser.FunctionDefinition"/>. Unlike <see cref="StatementParser.ArrayDeclaration"/>
+    /// and <see cref="StatementParser.PointerDeclaration"/>, this position has no mutability modifier, size
+    /// clause or initial value: a parameter or return type is a plain scalar type, an array of one, or a
+    /// pointer to one, nothing else.  The tuple carries the element type for an array and the pointee type for a
+    /// pointer, each <c>null</c> for any other kind of type.
     /// </remarks>
-    public static readonly TextParser<(LiteralType Type, LiteralType? ElementType)> ParameterOrReturnTypeKeyword =
+    public static readonly TextParser<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)> ParameterOrReturnTypeKeyword =
         (from _ in Lexer.Keyword(Keywords.TypeNames.LittleListOf)
          from elementType in Ws(TypeKeyword)
-         select (LiteralType.Array, (LiteralType?)elementType))
+         select (LiteralType.Array, (LiteralType?)elementType, (LiteralType?)null))
             .Try()
-            .Or(TypeKeyword.Select(static type => (type, (LiteralType?)null)));
+            .Or((from _ in Lexer.Keyword(Keywords.TypeNames.GalleryPictureOf)
+                 from pointeeType in Ws(TypeKeyword)
+                 select (LiteralType.Pointer, (LiteralType?)null, (LiteralType?)pointeeType))
+                .Try())
+            .Or(TypeKeyword.Select(static type => (type, (LiteralType?)null, (LiteralType?)null)));
 
     /// <summary>
     /// Parses an array element access expression.

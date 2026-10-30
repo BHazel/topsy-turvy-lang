@@ -233,6 +233,33 @@ public class TopsyTurvyCodeGeneratorTests
     }
 
     /// <summary>
+    /// Tests that the <see cref="TopsyTurvyCodeGenerator.Generate"/> method round-trips a function definition with
+    /// a pointer-typed parameter and a pointer-typed return type, including each pointee type in the generated
+    /// source rather than emitting a bare <c>GALLERY PICTURE OF</c> with no pointee type.
+    /// </summary>
+    [Fact]
+    public void Generate_FunctionDefinitionWithPointerParameterAndReturnType_RoundTrips()
+    {
+        string source = """
+            HARK! "T"
+            IT IS MY DUTY TO PERFORM same UNDER THE TERMS OF target AS A GALLERY PICTURE OF YARN TO FIND GALLERY PICTURE OF PEER
+              AND SO I FIND NAUGHT
+            MY DUTY IS DISCHARGED.
+            FINALE.
+            """;
+
+        string generatedCode = this.GenerateFromSource(source);
+
+        ParseResult result = this.parser.TryParse(generatedCode);
+        result.Diagnostics.ShouldBeEmpty();
+        FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
+        functionDefinition.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
+        functionDefinition.Parameters[0].PointeeType.ShouldBe(LiteralType.String);
+        functionDefinition.ReturnType.ShouldBe(LiteralType.Pointer);
+        functionDefinition.ReturnPointeeType.ShouldBe(LiteralType.Integer);
+    }
+
+    /// <summary>
     /// Tests that the <see cref="TopsyTurvyCodeGenerator.Generate"/> method round-trips a try-catch block.
     /// </summary>
     [Fact]

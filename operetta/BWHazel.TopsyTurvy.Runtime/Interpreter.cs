@@ -195,7 +195,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             List<TopsyTurvyValue> commandLineArgElements = options?.CommandLineArguments is not null
                 ? [.. options.CommandLineArguments.Select(TopsyTurvyValue.String)]
                 : [];
-            environment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array(commandLineArgElements), isConstant: true);
+            environment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array(commandLineArgElements, LiteralType.String), isConstant: true);
         }
 
         try
@@ -397,6 +397,10 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// </summary>
     /// <param name="node">The array declaration node.</param>
     /// <param name="environment">The environment.</param>
+    /// <remarks>
+    /// The declared <see cref="ArrayDeclarationNode.ElementType"/> is recorded on the new array value, so the array
+    /// keeps its element type even when it is empty.
+    /// </remarks>
     /// <exception cref="TopsyTurvyRuntimeException">
     /// Thrown when <see cref="ArrayDeclarationNode.SizeExpression"/> is set and <see cref="ArrayDeclarationNode.InitialValues"/>
     /// is non-empty (mutually exclusive), or when <see cref="ArrayDeclarationNode.SizeExpression"/> evaluates to a negative value.
@@ -425,7 +429,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             ? [.. Enumerable.Repeat(GetDefaultValue(node.ElementType), (int)size.Value)]
             : [.. node.InitialValues.Select(expression => this.EvaluateExpression(expression, environment))];
 
-        environment.Declare(node.Name, TopsyTurvyValue.Array(elements), isConstant: node.IsConstant);
+        environment.Declare(node.Name, TopsyTurvyValue.Array(elements, node.ElementType), isConstant: node.IsConstant);
     }
 
     /// <summary>
@@ -1098,7 +1102,9 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <remarks>
     /// When the named variable is an array, the pointer refers to the first element, and when it is a <c>YARN</c>,
     /// the pointer refers to the first character; both enable subsequent pointer arithmetic.  For any other type,
-    /// the pointer refers to the variable directly.
+    /// the pointer refers to the variable directly.  The returned pointer records its pointee type: the array
+    /// element type for an array, <see cref="LiteralType.Char"/> for a <c>YARN</c>, and otherwise the type of the
+    /// variable current value.
     /// </remarks>
     /// <param name="node">The address-of node.</param>
     /// <param name="environment">The environment.</param>
@@ -1113,7 +1119,14 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             _ => TopsyTurvyPointerTarget.ForVariable(environment, node.VariableName)
         };
 
-        return TopsyTurvyValue.Pointer(target);
+        LiteralType pointeeType = targetValue.LiteralType switch
+        {
+            LiteralType.Array => targetValue.ArrayElementType!.Value,
+            LiteralType.String => LiteralType.Char,
+            _ => targetValue.LiteralType
+        };
+
+        return TopsyTurvyValue.Pointer(target, pointeeType);
     }
 
     /// <summary>
@@ -1340,7 +1353,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="offsetSign">1 to move forward (<c>SUM OF</c>), or -1 to move backward (<c>DIFFERENCE OF</c>).</param>
     /// <param name="span">The source span of the operation.</param>
     /// <param name="operatorName">The Topsy Turvy keyword for the operator, used in error messages.</param>
-    /// <returns>A new pointer value at the shifted target.</returns>
+    /// <returns>A new pointer value at the shifted target, with the same pointee type as <paramref name="pointerOperand"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">
     /// Thrown when the offset operand is not an integer type, the pointer refers to a single variable, or the
     /// shifted target position is out of bounds.
@@ -1361,7 +1374,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
 
         TopsyTurvyPointerTarget target = (TopsyTurvyPointerTarget)pointerOperand.RawValue!;
         long offset = ToLong(offsetOperand) * offsetSign;
-        return TopsyTurvyValue.Pointer(target.WithOffset(offset, span));
+        return TopsyTurvyValue.Pointer(target.WithOffset(offset, span), pointerOperand.PointeeType!.Value);
     }
 
     /// <summary>
@@ -1672,6 +1685,13 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="callingEnvironment">The environment from which the function is called.</param>
     /// <param name="span">The source span of the function call.</param>
     /// <returns>A <see cref="TopsyTurvyValue"/> representing the result of the function call.</returns>
+    /// <remarks>
+    /// Overload resolution describes each candidate parameter as its type plus an array element type and a pointer
+    /// pointee type.  A Topsy Turvy function supplies all three from its <see cref="TypedParameter"/>.  An external
+    /// function has no pointee type to supply, so that slot is always <c>null</c> for it: a bound parameter can be a
+    /// scalar or an array, but not a pointer, because the CLR type map used when scanning a binding class leaves
+    /// pointer types unmapped.
+    /// </remarks>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the function call is invalid.</exception>
     private TopsyTurvyValue EvaluateFunctionCall(
         string functionName,
@@ -1685,7 +1705,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             BoundFunctionDescriptor externalFunction = ResolveOverload(
                 functionName,
                 externalCandidates,
-                static candidate => [.. candidate.Parameters.Select(static parameter => parameter.Type)],
+                static candidate => [.. candidate.Parameters.Select(static parameter => (parameter.Type, parameter.ArrayElementType, (LiteralType?)null))],
                 arguments,
                 span);
 
@@ -1695,7 +1715,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         FunctionDefinitionNode function = ResolveOverload(
             functionName,
             resolution.UserFunctions!,
-            static candidate => [.. candidate.Parameters.Select(static parameter => parameter.Type)],
+            static candidate => [.. candidate.Parameters.Select(static parameter => (parameter.Type, parameter.ArrayElementType, parameter.PointeeType))],
             arguments,
             span);
 
@@ -1840,7 +1860,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <typeparam name="T">The overload candidate type: <see cref="FunctionDefinitionNode"/> or <see cref="BoundFunctionDescriptor"/>.</typeparam>
     /// <param name="functionName">The called function name, for diagnostics.</param>
     /// <param name="candidates">The overload set resolved for that name, at whichever namespace tier matched.</param>
-    /// <param name="parameterTypesSelector">Extracts the declared parameter types for a candidate, in order.</param>
+    /// <param name="parameterTypesSelector">Extracts the declared parameter types for a candidate, in order, each paired with its array element type and pointee type (<c>null</c> for a parameter that is not an array or pointer respectively).</param>
     /// <param name="arguments">The call evaluated argument values, in order.</param>
     /// <param name="span">The call source span, used for diagnostics.</param>
     /// <returns>The single best-matching candidate.</returns>
@@ -1856,7 +1876,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private static T ResolveOverload<T>(
         string functionName,
         IReadOnlyList<T> candidates,
-        Func<T, IReadOnlyList<LiteralType>> parameterTypesSelector,
+        Func<T, IReadOnlyList<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)>> parameterTypesSelector,
         IReadOnlyList<TopsyTurvyValue> arguments,
         SourceSpan span)
         where T : class
@@ -1911,20 +1931,42 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <summary>
     /// Scores how well a candidate overload parameter types match the already-evaluated argument values of a call.
     /// </summary>
-    /// <param name="parameterTypes">The declared parameter types of the candidate, already known to match the argument count of the call.</param>
+    /// <param name="parameterTypes">The declared parameter types of the candidate, each with its array element type, already known to match the argument count of the call.</param>
     /// <param name="arguments">The evaluated argument values of the call, in order.</param>
     /// <returns>
     /// The total widening distance across all parameters, zero for an exact match, or <c>null</c> if any
     /// parameter rejects its argument outright.
     /// </returns>
-    private static int? ScoreOverload(IReadOnlyList<LiteralType> parameterTypes, IReadOnlyList<TopsyTurvyValue> arguments)
+    /// <remarks>
+    /// An array argument is rejected unless its element type equals the parameter element type exactly, and a
+    /// pointer argument unless its pointee type equals the parameter pointee type exactly.  Every array and
+    /// pointer value carries that type, so there is no unknown case.  A <c>NAUGHT</c> argument is accepted by a
+    /// <c>YARN</c>, array or pointer parameter at no cost, matching the type checker, which allows <c>NAUGHT</c>
+    /// for exactly those three types.
+    /// </remarks>
+    private static int? ScoreOverload(IReadOnlyList<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)> parameterTypes, IReadOnlyList<TopsyTurvyValue> arguments)
     {
         int score = 0;
         for (int i = 0; i < parameterTypes.Count; i++)
         {
-            LiteralType parameterType = parameterTypes[i];
+            LiteralType parameterType = parameterTypes[i].Type;
             LiteralType argumentType = arguments[i].LiteralType;
             if (parameterType == argumentType)
+            {
+                if (parameterType == LiteralType.Array && parameterTypes[i].ElementType != arguments[i].ArrayElementType)
+                {
+                    return null;
+                }
+
+                if (parameterType == LiteralType.Pointer && parameterTypes[i].PointeeType != arguments[i].PointeeType)
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
+            if (argumentType == LiteralType.Null && parameterType is LiteralType.String or LiteralType.Array or LiteralType.Pointer)
             {
                 continue;
             }

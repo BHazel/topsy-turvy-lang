@@ -1336,10 +1336,20 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     /// <param name="type">The Topsy Turvy literal type to map.</param>
     /// <param name="arrayElementType">The declared element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>; otherwise ignored.</param>
     /// <returns>The corresponding <see cref="UtopIRTermType"/>.</returns>
+    /// <remarks>
+    /// A pointer is deliberately rejected here: <see cref="UtopIRTermType"/> can only express an array element
+    /// type, so UtopIR has no syntax yet for a pointer-typed <c>term</c> or <c>finds</c>.  Every parameter and
+    /// return position passes through this method, so this is the one place the limitation is enforced.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</exception>
     private UtopIRTermType MapTermType(LiteralType type, LiteralType? arrayElementType) =>
-        type == LiteralType.Array
-            ? new UtopIRTermType(UtopIRType.Array, this.MapType(arrayElementType!.Value))
-            : new UtopIRTermType(this.MapType(type));
+        type switch
+        {
+            LiteralType.Pointer => throw new NotSupportedException(
+                "A pointer-typed function parameter or return value cannot yet be expressed in UtopIR."),
+            LiteralType.Array => new UtopIRTermType(UtopIRType.Array, this.MapType(arrayElementType!.Value)),
+            _ => new UtopIRTermType(this.MapType(type))
+        };
 
     /// <summary>
     /// Builds one <see cref="UtopIRFunctionDefinition"/> with a new scope for its parameters, then

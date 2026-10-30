@@ -64,7 +64,7 @@ public sealed class ReplSession
         Interpreter interpreter = new(this.io, loadResult.Catalogue);
 
         // Set up THE PROPS as an empty array: no command-line arguments in the REPL.
-        this.sessionEnvironment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([]), isConstant: true);
+        this.sessionEnvironment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], LiteralType.String), isConstant: true);
         bool isMultiLineMode = false;
         if (isInteractive && !tiptoe)
         {
@@ -492,7 +492,7 @@ public sealed class ReplSession
     /// <param name="parameter">The parameter to format.</param>
     /// <returns>A string in the form <c>name: TYPE</c>.</returns>
     private static string FormatParameter(TypedParameter parameter) =>
-        $"{parameter.Name}: {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType)}";
+        $"{parameter.Name}: {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}";
 
     /// <summary>
     /// Formats a function declared return type as a Topsy Turvy type keyword, or <c>(void)</c> for a function
@@ -502,7 +502,7 @@ public sealed class ReplSession
     /// <returns>The return type keyword, or <c>(void)</c> when the function is void.</returns>
     private static string FormatReturnType(FunctionDefinitionNode function) =>
         function.ReturnType.HasValue
-            ? LiteralTypeNames.ToDisplayName(function.ReturnType.Value, function.ReturnArrayElementType)
+            ? LiteralTypeNames.ToDisplayName(function.ReturnType.Value, function.ReturnArrayElementType, function.ReturnPointeeType)
             : "(void)";
 
     /// <summary>

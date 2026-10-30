@@ -178,6 +178,16 @@ public class SymbolInfo
     public LiteralType? DeclaredArrayElementType { get; init; }
 
     /// <summary>
+    /// Gets or initialises the pointee type of <see cref="DeclaredType"/>, when it is <see cref="LiteralType.Pointer"/>.
+    /// </summary>
+    /// <remarks>
+    /// Only populated for a <see cref="SymbolKind.Function"/> symbol whose return type is a pointer, otherwise <c>null</c>.
+    /// A parameter pointee type is instead read directly from <see cref="TypedParameter.PointeeType"/> on
+    /// the matching entry in <see cref="TypedParameters"/>.
+    /// </remarks>
+    public LiteralType? DeclaredPointeeType { get; init; }
+
+    /// <summary>
     /// Gets or initialises the typed parameter list for a function symbol.
     /// </summary>
     /// <remarks>

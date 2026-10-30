@@ -323,6 +323,23 @@ The node layout is a vertical stack of rows:
                         }
                     </MudSelect>
                 }
+                @if (this.Node.NodeLiteralType == LiteralType.Pointer)
+                {
+                    <MudSelect T="LiteralType?" Label="Return Pointee Type" Value="@this.Node.PointerPointeeLiteralType"
+                        ValueChanged="@(value => this.OnPropertyChanged(() =>
+                        {
+                            this.Node.PointerPointeeLiteralType = value;
+                            this.UpdateFunctionSubtitle();
+                        }))"
+                        Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array && type != LiteralType.Pointer))
+                        {
+                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
+                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
                 <MudButton StartIcon="@Icons.Material.Outlined.Add"
                     Size="MudBlazor.Size.Small"
                     OnClick="@this.AddParameter">Add Parameter</MudButton>
@@ -353,6 +370,20 @@ The node layout is a vertical stack of rows:
                         ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.ArrayElementLiteralType = value))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
                         @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array))
+                        {
+                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
+                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                @if (this.Node.NodeLiteralType == LiteralType.Pointer)
+                {
+                    <MudSelect T="LiteralType?" Label="Pointee Type" Value="@this.Node.PointerPointeeLiteralType"
+                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.PointerPointeeLiteralType = value))"
+                        Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array && type != LiteralType.Pointer))
                         {
                             <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
                                 @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
@@ -898,7 +929,10 @@ The node layout is a vertical stack of rows:
             ? this.Node.NodeLiteralType == LiteralType.Array && this.Node.ArrayElementLiteralType.HasValue
                 && VisualTypeMaps.TypeToKeyword.TryGetValue(this.Node.ArrayElementLiteralType.Value, out string? elementKeyword)
                 ? $" → {keyword} {elementKeyword}"
-                : $" → {keyword}"
+                : this.Node.NodeLiteralType == LiteralType.Pointer && this.Node.PointerPointeeLiteralType.HasValue
+                    && VisualTypeMaps.TypeToKeyword.TryGetValue(this.Node.PointerPointeeLiteralType.Value, out string? pointeeKeyword)
+                    ? $" → {keyword} {pointeeKeyword}"
+                    : $" → {keyword}"
             : string.Empty;
 
         this.Node.Subtitle = $"{functionName}{returnPart}";
