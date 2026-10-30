@@ -22,6 +22,13 @@ namespace BWHazel.TopsyTurvy.TypeChecker;
 /// function return type.  Type errors are emitted as <see cref="DiagnosticSeverity.Error"/> diagnostics.
 /// Warnings, e.g. discarded return values, are <see cref="DiagnosticSeverity.Warning"/>.
 /// </para>
+/// <para>
+/// A <see cref="LiteralType"/> alone cannot say what an array holds or what a pointer refers to, so the visitor tracks
+/// that inner type separately: array element types and pointer pointee types are kept in scope-parallel stacks for
+/// variables and parameters, and in the identity-keyed <see cref="expressionElementTypes"/> and
+/// <see cref="expressionPointeeTypes"/> tables for expressions such as a <c>SUMMON</c> result.  Arrays and pointers are
+/// then compared by exact inner type, with no numeric widening, wherever one is passed, returned or assigned.
+/// </para>
 /// </remarks>
 internal sealed class TypeCheckVisitor
 {
@@ -139,6 +146,55 @@ internal sealed class TypeCheckVisitor
     private readonly Stack<LiteralType?> functionReturnTypeStack = new();
 
     /// <summary>
+    /// A parallel stack to <see cref="functionReturnTypeStack"/>, holding the declared array element type of each
+    /// function currently being checked.
+    /// </summary>
+    /// <remarks>
+    /// An entry is <c>null</c> when the function does not return an array.  <see cref="CheckReturn"/> uses it to
+    /// compare the element type of a returned array with the declared one.
+    /// </remarks>
+    private readonly Stack<LiteralType?> functionReturnElementTypeStack = new();
+
+    /// <summary>
+    /// The array element type of each array-valued expression that is not a plain variable.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is a <c>SUMMON</c> of a function returning an array or a ternary whose arms are arrays.
+    /// </para>
+    /// <para>
+    /// <see cref="EvaluateExpression(Expression, out bool)"/> yields only a <see cref="LiteralType"/>, which cannot
+    /// carry an element type, so <see cref="InferSummon"/> and <see cref="InferTernary"/> record it here, keyed by
+    /// node identity, for <see cref="InferArrayElementType"/> to read back.
+    /// </para>
+    /// </remarks>
+    private readonly Dictionary<Expression, LiteralType> expressionElementTypes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// A parallel stack to <see cref="functionReturnTypeStack"/>, holding the declared pointee type of each
+    /// function currently being checked.
+    /// </summary>
+    /// <remarks>
+    /// An entry is <c>null</c> when the function does not return a pointer.  <see cref="CheckReturn"/> uses it to
+    /// compare the pointee type of a returned pointer with the declared one.
+    /// </remarks>
+    private readonly Stack<LiteralType?> functionReturnPointeeTypeStack = new();
+
+    /// <summary>
+    /// The pointee type of each pointer-valued expression that is not a plain variable.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// an address-of expression,
+    /// This can be pointer arithmetic, a <c>SUMMON</c> of a function returning a pointer, or a ternary of pointers.
+    /// </para>
+    /// <para>
+    /// The pointer counterpart of <see cref="expressionElementTypes"/>, read back by <see cref="InferPointeeType"/>.
+    /// </para>
+    /// </remarks>
+    private readonly Dictionary<Expression, LiteralType> expressionPointeeTypes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
     /// Runs both passes over the programme and returns the type-check result.
     /// </summary>
     /// <param name="program">The programme to check.</param>
@@ -193,10 +249,14 @@ internal sealed class TypeCheckVisitor
             string functionKey = QualifyName(functionDescriptor.Namespace, functionDescriptor.Name);
             FunctionSignature signature = new(
                 [.. functionDescriptor.Parameters.Select(static parameter => parameter.Type)],
-                functionDescriptor.ReturnType);
+                functionDescriptor.ReturnType,
+                [.. functionDescriptor.Parameters.Select(static parameter => parameter.ArrayElementType)],
+                functionDescriptor.ReturnElementType,
+                [.. functionDescriptor.Parameters.Select(static _ => (LiteralType?)null)],
+                null);
 
             bool shadowedByTopsyTurvyFunction = this.model.GetFunctionSignatures(functionKey)
-                .Any(existing => existing.ParameterTypes.SequenceEqual(signature.ParameterTypes));
+                .Any(existing => existing.HasSameParameterTypes(signature));
             if (shadowedByTopsyTurvyFunction)
             {
                 continue;
@@ -269,11 +329,15 @@ internal sealed class TypeCheckVisitor
             {
                 FunctionSignature signature = new(
                     [.. function.Parameters.Select(static parameter => parameter.Type)],
-                    function.ReturnType);
+                    function.ReturnType,
+                    [.. function.Parameters.Select(static parameter => parameter.ArrayElementType)],
+                    function.ReturnArrayElementType,
+                    [.. function.Parameters.Select(static parameter => parameter.PointeeType)],
+                    function.ReturnPointeeType);
 
                 string key = QualifyName(namespacePrefix, function.Name);
                 bool isDuplicate = this.model.GetFunctionSignatures(key)
-                    .Any(existing => existing.ParameterTypes.SequenceEqual(signature.ParameterTypes));
+                    .Any(existing => existing.HasSameParameterTypes(signature));
 
                 if (isDuplicate)
                 {
@@ -457,7 +521,9 @@ internal sealed class TypeCheckVisitor
     /// <param name="node">The array declaration node to check.</param>
     /// <remarks>
     /// <see cref="ArrayDeclarationNode.SizeExpression"/>, when present, must evaluate to an integer type,
-    /// the same rule <see cref="CheckArrayElementAssignment"/> already applies to an array index.
+    /// the same rule <see cref="CheckArrayElementAssignment"/> already applies to an array index.  Each
+    /// <see cref="ArrayDeclarationNode.InitialValues"/> expression must be assignable to the declared element
+    /// type, under the same widening rules as an element assignment.
     /// </remarks>
     private void CheckArrayDeclaration(ArrayDeclarationNode node)
     {
@@ -477,6 +543,23 @@ internal sealed class TypeCheckVisitor
             else if (sizeType is not null && !IntegerTypes.Contains(sizeType.Value))
             {
                 this.Error($"Array size must be an integer type, got {TypeName(sizeType.Value)}.", node.Span);
+            }
+        }
+
+        foreach (Expression initialValue in node.InitialValues)
+        {
+            LiteralType? initialValueType = this.EvaluateExpression(initialValue, out bool initialValueIsVoid);
+            if (initialValueIsVoid)
+            {
+                this.Error(
+                    $"Cannot use void as an element of array '{node.Name}' declared as {TypeName(node.ElementType)}.",
+                    initialValue.Span);
+            }
+            else if (initialValueType is not null && !this.IsAssignableFrom(node.ElementType, initialValueType.Value))
+            {
+                this.Error(
+                    $"Cannot use {TypeName(initialValueType.Value)} as an element of array '{node.Name}' declared as {TypeName(node.ElementType)}.",
+                    initialValue.Span);
             }
         }
 
@@ -520,18 +603,17 @@ internal sealed class TypeCheckVisitor
     /// <remarks>
     /// <para>
     /// An address-of expression is checked for an exact pointee-type match against <paramref name="expectedPointeeType"/>
-    /// via <see cref="CheckAddressOf"/>, and <c>NAUGHT</c> is always valid.  A literal value or a plain identifier
-    /// referring to another pointer is a type error: pointers are formed only by
-    /// <c>GALLERY PICTURE TO &lt;variable&gt;</c>, never copied, aliased, or assigned as a literal directly.
+    /// via <see cref="CheckAddressOf"/>, and <c>NAUGHT</c> is always valid.  A literal value is a type error: a
+    /// pointer variable is given a pointer only by <c>GALLERY PICTURE TO &lt;variable&gt;</c>, by copying another
+    /// pointer of exactly the same pointee type, or by <c>NAUGHT</c>.  This is the same rule that applies to a
+    /// pointer passed as a function argument or returned, which are checked by <see cref="InferSummon"/> and
+    /// <see cref="CheckReturn"/>.
     /// </para>
     /// <para>
-    /// Any other expression, most notably pointer arithmetic (<c>SUM OF</c>/<c>DIFFERENCE OF</c> re-assigned back
-    /// onto the same pointer variable), is accepted as long as it evaluates to <see cref="LiteralType.Pointer"/>.
-    /// Its resolved pointee type is not checked against <paramref name="expectedPointeeType"/> here since the flat
-    /// <see cref="LiteralType"/> model carries no pointee-type payload for an arbitrary expression the way it does
-    /// for a literal address-of; this is safe in practice because the only expression forms that legitimately
-    /// produce a pointer, other than address-of itself, derive it from an existing pointer of the same declared
-    /// pointee type.
+    /// Any other expression, such as another pointer variable, pointer arithmetic (<c>SUM OF</c>/<c>DIFFERENCE OF</c>)
+    /// or a <c>SUMMON</c> of a function declared to return a pointer, is accepted as long as it evaluates to
+    /// <see cref="LiteralType.Pointer"/> and its pointee type, as recorded by <see cref="InferPointeeType"/>,
+    /// exactly equals <paramref name="expectedPointeeType"/>.
     /// </para>
     /// <para>
     /// The value expression is always walked, even when the outer form itself is rejected, so that errors nested
@@ -554,11 +636,11 @@ internal sealed class TypeCheckVisitor
             return;
         }
 
-        if (valueExpression is LiteralNode or IdentifierNode)
+        if (valueExpression is LiteralNode)
         {
             this.EvaluateExpression(valueExpression);
             this.Error(
-                $"A pointer may only be assigned {Keywords.Pointers.GalleryPictureTo} <variable>, {Keywords.Literals.Naught}, or the result of pointer arithmetic.",
+                $"A pointer may only be assigned {Keywords.Pointers.GalleryPictureTo} <variable>, {Keywords.Literals.Naught}, or another pointer of the same pointee type.",
                 span);
             return;
         }
@@ -571,6 +653,12 @@ internal sealed class TypeCheckVisitor
         else if (valueType is not null && valueType.Value != LiteralType.Pointer)
         {
             this.Error($"Cannot assign {TypeName(valueType.Value)} to a pointer variable.", span);
+        }
+        else if (valueType == LiteralType.Pointer && this.InferPointeeType(valueExpression) is LiteralType valuePointeeType && valuePointeeType != expectedPointeeType)
+        {
+            this.Error(
+                $"Cannot assign {PointerTypeName(valuePointeeType)} to a pointer variable declared as {PointerTypeName(expectedPointeeType)}.",
+                span);
         }
     }
 
@@ -669,6 +757,17 @@ internal sealed class TypeCheckVisitor
             this.Error(
                 $"Cannot assign {TypeName(valueType.Value)} to '{node.Target}' (declared as {TypeName(declaredType.Value)}).",
                 node.Span);
+        }
+        else if (declaredType.Value == LiteralType.Array && valueType.Value == LiteralType.Array)
+        {
+            LiteralType? declaredElementType = this.LookupArrayElementType(node.Target);
+            LiteralType? valueElementType = this.InferArrayElementType(node.Value);
+            if (declaredElementType is not null && valueElementType is not null && declaredElementType != valueElementType)
+            {
+                this.Error(
+                    $"Cannot assign {ArrayTypeName(valueElementType.Value)} to '{node.Target}' (declared as {ArrayTypeName(declaredElementType.Value)}).",
+                    node.Span);
+            }
         }
     }
 
@@ -832,6 +931,28 @@ internal sealed class TypeCheckVisitor
             this.Error(
                 $"Cannot return {TypeName(valueType.Value)} from a function declared TO FIND {TypeName(currentReturnType.Value)}.",
                 node.Span);
+        }
+        else if (currentReturnType.Value == LiteralType.Pointer && valueType == LiteralType.Pointer)
+        {
+            LiteralType? declaredPointeeType = this.functionReturnPointeeTypeStack.Peek();
+            LiteralType? valuePointeeType = this.InferPointeeType(node.Value);
+            if (declaredPointeeType is not null && valuePointeeType is not null && declaredPointeeType != valuePointeeType)
+            {
+                this.Error(
+                    $"Cannot return {PointerTypeName(valuePointeeType.Value)} from a function declared TO FIND {PointerTypeName(declaredPointeeType.Value)}.",
+                    node.Span);
+            }
+        }
+        else if (currentReturnType.Value == LiteralType.Array && valueType == LiteralType.Array)
+        {
+            LiteralType? declaredElementType = this.functionReturnElementTypeStack.Peek();
+            LiteralType? valueElementType = this.InferArrayElementType(node.Value);
+            if (declaredElementType is not null && valueElementType is not null && declaredElementType != valueElementType)
+            {
+                this.Error(
+                    $"Cannot return {ArrayTypeName(valueElementType.Value)} from a function declared TO FIND {ArrayTypeName(declaredElementType.Value)}.",
+                    node.Span);
+            }
         }
     }
 
@@ -1031,11 +1152,26 @@ internal sealed class TypeCheckVisitor
     /// or itself be passed to another array parameter inside the body exactly like an array variable.  An
     /// array-typed return declared with a <c>NAUGHT</c> element type is rejected here, mirroring
     /// the equivalent rejection in <see cref="CheckArrayDeclaration"/> for a variable declaration.
+    /// A pointer-typed parameter is handled the same way: its pointee type is declared via
+    /// <see cref="DeclarePointerPointeeType"/>, so <c>VIEW FROM</c>, write-through and re-pointing work on it inside the
+    /// body like on a pointer variable, and a <c>NAUGHT</c> pointee type is rejected for a parameter and for a return
+    /// type.  The declared array element type and pointee type of the return are pushed onto
+    /// <see cref="functionReturnElementTypeStack"/> and <see cref="functionReturnPointeeTypeStack"/> respectively for
+    /// <see cref="CheckReturn"/> to compare against.
     /// </remarks>
     private void CheckFunctionDefinition(FunctionDefinitionNode node)
     {
         this.PushScope();
         this.functionReturnTypeStack.Push(node.ReturnType);
+        this.functionReturnElementTypeStack.Push(node.ReturnArrayElementType);
+        this.functionReturnPointeeTypeStack.Push(node.ReturnPointeeType);
+
+        if (node.ReturnType == LiteralType.Pointer && node.ReturnPointeeType is null or LiteralType.Null)
+        {
+            this.Error(
+                $"A {Keywords.TypeNames.GalleryPictureOf} {Keywords.TypeNames.Naught} is not a valid return type for '{node.Name}'.  A concrete pointee type must be specified.",
+                node.Span);
+        }
 
         if (node.ReturnType == LiteralType.Array && node.ReturnArrayElementType is null or LiteralType.Null)
         {
@@ -1047,6 +1183,22 @@ internal sealed class TypeCheckVisitor
         foreach (TypedParameter parameter in node.Parameters)
         {
             this.DeclareSymbol(parameter.Name, parameter.Type);
+
+            if (parameter.Type == LiteralType.Pointer)
+            {
+                if (parameter.PointeeType is null or LiteralType.Null)
+                {
+                    this.Error(
+                        $"A {Keywords.TypeNames.GalleryPictureOf} {Keywords.TypeNames.Naught} is not a valid pointer type for parameter '{parameter.Name}'.  A concrete pointee type must be specified.",
+                        parameter.Span);
+                }
+                else
+                {
+                    this.DeclarePointerPointeeType(parameter.Name, parameter.PointeeType.Value);
+                }
+
+                continue;
+            }
 
             if (parameter.Type != LiteralType.Array)
             {
@@ -1066,6 +1218,8 @@ internal sealed class TypeCheckVisitor
         }
 
         this.CheckStatements(node.Body);
+        this.functionReturnPointeeTypeStack.Pop();
+        this.functionReturnElementTypeStack.Pop();
         this.functionReturnTypeStack.Pop();
         this.PopScope();
     }
@@ -1107,6 +1261,7 @@ internal sealed class TypeCheckVisitor
                 TernaryExpressionNode ternary => this.InferTernary(ternary),
                 ExpressionCastNode cast => cast.NewType,
                 ArrayIndexNode arrayIndex => this.InferArrayIndex(arrayIndex),
+                ArrayLengthNode arrayLength => this.InferArrayLength(arrayLength),
                 AddressOfExpressionNode addressOf => this.InferAddressOf(addressOf),
                 DereferenceExpressionNode dereference => this.InferDereference(dereference),
                 _ => null
@@ -1272,7 +1427,9 @@ internal sealed class TypeCheckVisitor
     /// The first operand has already been evaluated as <see cref="LiteralType.Pointer"/> by the caller.  Whether
     /// the pointer actually supports arithmetic, meaning it targets an array or YARN element rather than a single
     /// variable, is a property of its runtime target rather than of its declared type, so it cannot be checked
-    /// here; it is enforced instead at the point of the arithmetic operation by the runtime pointer target.
+    /// here; it is enforced instead at the point of the arithmetic operation by the runtime pointer target.  The
+    /// result points at the same type as the first operand, so that pointee type is recorded in
+    /// <see cref="expressionPointeeTypes"/> for the surrounding check to compare.
     /// </remarks>
     /// <param name="node">The prefix expression node to infer the type of.</param>
     /// <returns><see cref="LiteralType.Pointer"/>.</returns>
@@ -1294,6 +1451,11 @@ internal sealed class TypeCheckVisitor
             this.Error(
                 $"{node.Operator} on a pointer requires an integer offset, got {TypeName(offsetType.Value)}.",
                 node.Arguments[1].Span);
+        }
+
+        if (this.InferPointeeType(node.Arguments[0]) is LiteralType operandPointeeType)
+        {
+            this.expressionPointeeTypes[node] = operandPointeeType;
         }
 
         return LiteralType.Pointer;
@@ -1468,6 +1630,8 @@ internal sealed class TypeCheckVisitor
         }
 
         LiteralType?[] argumentTypes = new LiteralType?[callArguments.Count];
+        LiteralType?[] argumentElementTypes = new LiteralType?[callArguments.Count];
+        LiteralType?[] argumentPointeeTypes = new LiteralType?[callArguments.Count];
         bool anyArgumentVoid = false;
         for (int i = 0; i < callArguments.Count; i++)
         {
@@ -1476,6 +1640,14 @@ internal sealed class TypeCheckVisitor
             {
                 this.Error($"Argument {i + 1} of '{functionIdentifier.Name}' cannot be void.", callArguments[i].Span);
                 anyArgumentVoid = true;
+            }
+            else if (argumentTypes[i] == LiteralType.Array)
+            {
+                argumentElementTypes[i] = this.InferArrayElementType(callArguments[i]);
+            }
+            else if (argumentTypes[i] == LiteralType.Pointer)
+            {
+                argumentPointeeTypes[i] = this.InferPointeeType(callArguments[i]);
             }
         }
 
@@ -1493,7 +1665,7 @@ internal sealed class TypeCheckVisitor
         bool bestMatchIsAmbiguous = false;
         foreach (FunctionSignature candidate in arityMatches)
         {
-            int? candidateScore = this.ScoreOverload(candidate, argumentTypes);
+            int? candidateScore = this.ScoreOverload(candidate, argumentTypes, argumentElementTypes, argumentPointeeTypes);
             if (candidateScore is null)
             {
                 continue;
@@ -1513,7 +1685,7 @@ internal sealed class TypeCheckVisitor
 
         if (bestMatchSignature is null)
         {
-            this.ReportNoMatchingOverload(functionIdentifier.Name, arityMatches, argumentTypes, callArguments, node.Span);
+            this.ReportNoMatchingOverload(functionIdentifier.Name, arityMatches, argumentTypes, argumentElementTypes, argumentPointeeTypes, callArguments, node.Span);
             return null;
         }
 
@@ -1527,6 +1699,16 @@ internal sealed class TypeCheckVisitor
         }
 
         isVoid = bestMatchSignature.ReturnType is null;
+        if (bestMatchSignature.ReturnArrayElementType is not null)
+        {
+            this.expressionElementTypes[node] = bestMatchSignature.ReturnArrayElementType.Value;
+        }
+
+        if (bestMatchSignature.ReturnPointeeType is not null)
+        {
+            this.expressionPointeeTypes[node] = bestMatchSignature.ReturnPointeeType.Value;
+        }
+
         return bestMatchSignature.ReturnType;
     }
 
@@ -1535,6 +1717,8 @@ internal sealed class TypeCheckVisitor
     /// </summary>
     /// <param name="candidate">The candidate signature, already known to have the right parameter count.</param>
     /// <param name="argumentTypes">The inferred type of each call argument, in order; <c>null</c> for an argument whose type could not be inferred.</param>
+    /// <param name="argumentElementTypes">The array element type of each call argument that is an array, <c>null</c> for any other argument, or for an array argument whose operand was already rejected with a reported error.</param>
+    /// <param name="argumentPointeeTypes">The pointee type of each call argument that is a pointer, <c>null</c> for any other argument, or for a pointer argument whose operand was already rejected with a reported error.</param>
     /// <returns>
     /// The total widening distance across all parameters, zero for an exact match, or <c>null</c> if any
     /// parameter rejects its argument outright.
@@ -1543,9 +1727,14 @@ internal sealed class TypeCheckVisitor
     /// An argument whose type could not be inferred, for example an undeclared identifier already reported
     /// elsewhere, is skipped rather than counted against or in favour of the candidate: it carries no
     /// information either way, and penalising it would make an unrelated error cascade into a spurious
-    /// no-matching-overload or ambiguous-call diagnostic here as well.
+    /// no-matching-overload or ambiguous-call diagnostic here as well.  The same applies to an array argument
+    /// with no element type, which only happens after an error has already been reported for it.  Every other
+    /// array element type must match the parameter exactly,
+    /// with no numeric widening, because arrays are shared by reference and a write through the callee must
+    /// preserve the element type the caller declared.  A pointer argument must likewise match the parameter
+    /// pointee type exactly, for the same reason a write through the pointer must preserve its target type.
     /// </remarks>
-    private int? ScoreOverload(FunctionSignature candidate, IReadOnlyList<LiteralType?> argumentTypes)
+    private int? ScoreOverload(FunctionSignature candidate, IReadOnlyList<LiteralType?> argumentTypes, IReadOnlyList<LiteralType?> argumentElementTypes, IReadOnlyList<LiteralType?> argumentPointeeTypes)
     {
         int score = 0;
         for (int i = 0; i < candidate.ParameterTypes.Count; i++)
@@ -1559,6 +1748,16 @@ internal sealed class TypeCheckVisitor
             LiteralType parameterType = candidate.ParameterTypes[i];
             if (parameterType == argumentType.Value)
             {
+                if (parameterType == LiteralType.Array && !InnerTypesAgree(candidate.GetParameterArrayElementType(i), argumentElementTypes[i]))
+                {
+                    return null;
+                }
+
+                if (parameterType == LiteralType.Pointer && !InnerTypesAgree(candidate.GetParameterPointeeType(i), argumentPointeeTypes[i]))
+                {
+                    return null;
+                }
+
                 continue;
             }
 
@@ -1580,6 +1779,8 @@ internal sealed class TypeCheckVisitor
     /// <param name="functionName">The called function name, for the diagnostic message.</param>
     /// <param name="arityMatches">The overloads that matched the call argument count.</param>
     /// <param name="argumentTypes">The inferred type of each call argument, in order.</param>
+    /// <param name="argumentElementTypes">The array element type of each array argument, <c>null</c> for any other argument, or for an array argument whose operand was already rejected with a reported error.</param>
+    /// <param name="argumentPointeeTypes">The pointee type of each pointer argument, <c>null</c> for any other argument or one whose operand was already rejected with a reported error.</param>
     /// <param name="callArguments">The call argument expressions, in order, used only for their source spans.</param>
     /// <param name="span">The call source span, used when there is more than one arity-matching overload.</param>
     /// <remarks>
@@ -1592,6 +1793,8 @@ internal sealed class TypeCheckVisitor
         string functionName,
         IReadOnlyList<FunctionSignature> arityMatches,
         IReadOnlyList<LiteralType?> argumentTypes,
+        IReadOnlyList<LiteralType?> argumentElementTypes,
+        IReadOnlyList<LiteralType?> argumentPointeeTypes,
         IReadOnlyList<Expression> callArguments,
         SourceSpan span)
     {
@@ -1605,6 +1808,22 @@ internal sealed class TypeCheckVisitor
                 {
                     this.Error(
                         $"Argument {i + 1} of '{functionName}' expects {TypeName(signature.ParameterTypes[i])}, got {TypeName(argumentType.Value)}.",
+                        callArguments[i].Span);
+                }
+                else if (argumentType == LiteralType.Pointer
+                    && signature.ParameterTypes[i] == LiteralType.Pointer
+                    && !InnerTypesAgree(signature.GetParameterPointeeType(i), argumentPointeeTypes[i]))
+                {
+                    this.Error(
+                        $"Argument {i + 1} of '{functionName}' expects {PointerTypeName(signature.GetParameterPointeeType(i)!.Value)}, got {PointerTypeName(argumentPointeeTypes[i]!.Value)}.",
+                        callArguments[i].Span);
+                }
+                else if (argumentType == LiteralType.Array
+                    && signature.ParameterTypes[i] == LiteralType.Array
+                    && !InnerTypesAgree(signature.GetParameterArrayElementType(i), argumentElementTypes[i]))
+                {
+                    this.Error(
+                        $"Argument {i + 1} of '{functionName}' expects {ArrayTypeName(signature.GetParameterArrayElementType(i)!.Value)}, got {ArrayTypeName(argumentElementTypes[i]!.Value)}.",
                         callArguments[i].Span);
                 }
             }
@@ -1744,8 +1963,87 @@ internal sealed class TypeCheckVisitor
             return null;
         }
 
+        if (trueType.Value == LiteralType.Array && falseType.Value == LiteralType.Array)
+        {
+            LiteralType? trueElementType = this.InferArrayElementType(node.TrueValue);
+            LiteralType? falseElementType = this.InferArrayElementType(node.FalseValue);
+            if (trueElementType is not null && falseElementType is not null && trueElementType != falseElementType)
+            {
+                this.Error(
+                    $"Ternary arms have incompatible types: {ArrayTypeName(trueElementType.Value)} and {ArrayTypeName(falseElementType.Value)}.",
+                    node.Span);
+
+                return null;
+            }
+
+            if ((trueElementType ?? falseElementType) is LiteralType elementType)
+            {
+                this.expressionElementTypes[node] = elementType;
+            }
+        }
+
+        if (trueType.Value == LiteralType.Pointer && falseType.Value == LiteralType.Pointer)
+        {
+            LiteralType? truePointeeType = this.InferPointeeType(node.TrueValue);
+            LiteralType? falsePointeeType = this.InferPointeeType(node.FalseValue);
+            if (truePointeeType is not null && falsePointeeType is not null && truePointeeType != falsePointeeType)
+            {
+                this.Error(
+                    $"Ternary arms have incompatible types: {PointerTypeName(truePointeeType.Value)} and {PointerTypeName(falsePointeeType.Value)}.",
+                    node.Span);
+
+                return null;
+            }
+
+            if ((truePointeeType ?? falsePointeeType) is LiteralType pointeeType)
+            {
+                this.expressionPointeeTypes[node] = pointeeType;
+            }
+        }
+
         return Widen(trueType.Value, falseType.Value);
     }
+
+    /// <summary>
+    /// Infers the type of an array length expression node and checks that its operand is an array or a string.
+    /// </summary>
+    /// <param name="node">The array length expression node to infer the type of.</param>
+    /// <returns>The integer length type, or <c>null</c> when the operand is not declared.</returns>
+    private LiteralType? InferArrayLength(ArrayLengthNode node)
+    {
+        LiteralType? targetType = this.LookupSymbol(node.ArrayName);
+        if (targetType is null)
+        {
+            this.Error($"'{node.ArrayName}' is not declared.", node.Span);
+            return null;
+        }
+
+        if (targetType.Value is not (LiteralType.Array or LiteralType.String))
+        {
+            this.Error(
+                $"RECKONING OF requires an array or a YARN, got {TypeName(targetType.Value)}.",
+                node.Span);
+        }
+
+        return LiteralType.Integer;
+    }
+
+    /// <summary>
+    /// Infers the array element type of an expression already evaluated by <see cref="EvaluateExpression(Expression, out bool)"/>.
+    /// </summary>
+    /// <param name="expression">The expression, which must already have been evaluated.</param>
+    /// <returns>
+    /// The element type of an array variable, a <c>SUMMON</c> of a function returning an array, or a ternary of
+    /// arrays.  <c>null</c> only when the expression is not an array or one of its operands already failed to
+    /// type-check, in which case an error has been reported and callers skip the comparison rather than cascade.
+    /// </returns>
+    private LiteralType? InferArrayElementType(Expression expression) =>
+        expression switch
+        {
+            IdentifierNode identifier => this.LookupArrayElementType(identifier.Name),
+            _ when this.expressionElementTypes.TryGetValue(expression, out LiteralType elementType) => elementType,
+            _ => null
+        };
 
     /// <summary>
     /// Infers the type of an array index expression node based on the index type and the array element type.
@@ -1777,13 +2075,9 @@ internal sealed class TypeCheckVisitor
     /// Infers the type of an address-of expression node.
     /// </summary>
     /// <remarks>
-    /// Performs only the basic check that the target variable is declared.  The exact pointee-type match against
-    /// a specific declared pointer type is enforced separately by <see cref="CheckAddressOf"/> wherever this
-    /// expression appears as a pointer declaration initial value or a pointer assignment value, the only two
-    /// positions documented as valid for it.  Reached from any other position, this still returns
-    /// <see cref="LiteralType.Pointer"/> so that an ordinary type mismatch in that position, for example passing
-    /// it where a <c>PEER</c> argument is expected, is reported naturally by the surrounding check rather than by
-    /// a dedicated wrong-context diagnostic.
+    /// Checks only that the target variable is declared.  The pointee type of the resulting pointer is recorded in
+    /// <see cref="expressionPointeeTypes"/> for the surrounding check, such as a declaration, an assignment or a
+    /// function argument, to compare against the type it expects.
     /// </remarks>
     /// <param name="node">The address-of expression node to infer the type of.</param>
     /// <returns><see cref="LiteralType.Pointer"/>, or <c>null</c> if the target variable is not declared.</returns>
@@ -1795,8 +2089,51 @@ internal sealed class TypeCheckVisitor
             return null;
         }
 
+        LiteralType? pointeeType = this.ResolveAddressOfPointee(node);
+        if (pointeeType is not null)
+        {
+            this.expressionPointeeTypes[node] = pointeeType.Value;
+        }
+
         return LiteralType.Pointer;
     }
+
+    /// <summary>
+    /// Resolves the pointee type an address-of expression would produce, without reporting any error.
+    /// </summary>
+    /// <param name="node">The address-of expression.</param>
+    /// <returns>
+    /// The element type for an array, <c>STITCH</c> for a <c>YARN</c>, or the variable own type otherwise;
+    /// <c>null</c> when the variable is undeclared or an array whose element type was already rejected.
+    /// </returns>
+    private LiteralType? ResolveAddressOfPointee(AddressOfExpressionNode node)
+    {
+        LiteralType? targetType = this.LookupSymbol(node.VariableName);
+        return targetType switch
+        {
+            LiteralType.Array => this.LookupArrayElementType(node.VariableName),
+            LiteralType.String => LiteralType.Char,
+            _ => targetType
+        };
+    }
+
+    /// <summary>
+    /// Infers the pointee type of an expression already evaluated by <see cref="EvaluateExpression(Expression, out bool)"/>.
+    /// </summary>
+    /// <param name="expression">The expression, which must already have been evaluated.</param>
+    /// <returns>
+    /// The pointee type of a pointer variable, an address-of expression, pointer arithmetic, a <c>SUMMON</c> of a
+    /// function returning a pointer, or a ternary of pointers.  <c>null</c> only when the expression is not a
+    /// pointer or one of its operands already failed to type-check, in which case an error has been reported and
+    /// callers skip the comparison rather than cascade.
+    /// </returns>
+    private LiteralType? InferPointeeType(Expression expression) =>
+        expression switch
+        {
+            IdentifierNode identifier => this.LookupPointerPointeeType(identifier.Name),
+            _ when this.expressionPointeeTypes.TryGetValue(expression, out LiteralType pointeeType) => pointeeType,
+            _ => null
+        };
 
     /// <summary>
     /// Infers the type of a pointer dereference expression node.
@@ -2050,6 +2387,33 @@ internal sealed class TypeCheckVisitor
             _ => null
         };
     }
+
+    /// <summary>
+    /// Determines whether two array element types, or two pointer pointee types, are compatible for passing, returning or assigning an array or pointer.
+    /// </summary>
+    /// <param name="expected">The declared element or pointee type, or <c>null</c> when its declaration was already rejected.</param>
+    /// <param name="actual">The inferred element or pointee type of the array or pointer being supplied, or <c>null</c> when an operand was already rejected.</param>
+    /// <returns><c>true</c> when both are the same type, or when either is <c>null</c> because an error was already reported, otherwise <c>false</c>.</returns>
+    private static bool InnerTypesAgree(LiteralType? expected, LiteralType? actual) =>
+        expected is null ||
+        actual is null ||
+        expected == actual;
+
+    /// <summary>
+    /// Returns the Topsy Turvy type annotation for a pointer with a given pointee type.
+    /// </summary>
+    /// <param name="pointeeType">The pointee type.</param>
+    /// <returns>The keyword phrase, for example <c>GALLERY PICTURE OF PEER</c>.</returns>
+    private static string PointerTypeName(LiteralType pointeeType) =>
+        $"{Keywords.TypeNames.GalleryPictureOf} {TypeName(pointeeType)}";
+
+    /// <summary>
+    /// Returns the Topsy Turvy type annotation for an array with a given element type.
+    /// </summary>
+    /// <param name="elementType">The array element type.</param>
+    /// <returns>The keyword phrase, for example <c>LITTLE LIST OF PEER</c>.</returns>
+    private static string ArrayTypeName(LiteralType elementType) =>
+        $"{Keywords.TypeNames.LittleListOf} {TypeName(elementType)}";
 
     /// <summary>
     /// Returns the Topsy Turvy keyword for a given literal type.

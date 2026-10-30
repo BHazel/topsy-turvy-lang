@@ -136,6 +136,53 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
     }
 
     /// <summary>
+    /// Tests that a pointer-typed function parameter TERM node carries the pointee type.
+    /// </summary>
+    [Fact]
+    public void Build_WithPointerParameter_TermNodeCarriesPointeeType()
+    {
+        FunctionDefinitionNode function = new()
+        {
+            Name = "increment",
+            NameSpan = PlaceholderSpan,
+            Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.Integer)],
+            Body = [],
+            Span = PlaceholderSpan,
+        };
+
+        BlazorDiagram diagram = Build(WrapInProgram(function));
+
+        TopsyTurvyVisualNodeModel term = Node(diagram, "ParameterNode");
+        term.NodeLiteralType.ShouldBe(LiteralType.Pointer);
+        term.PointerPointeeLiteralType.ShouldBe(LiteralType.Integer);
+    }
+
+    /// <summary>
+    /// Tests that a function with a pointer return type includes the pointee type in its subtitle, and that the
+    /// opener node carries the return pointee type.
+    /// </summary>
+    [Fact]
+    public void Build_WithPointerReturnType_SubtitleAndOpenerIncludeReturnPointeeType()
+    {
+        FunctionDefinitionNode function = new()
+        {
+            Name = "locate",
+            NameSpan = PlaceholderSpan,
+            Parameters = [],
+            ReturnType = LiteralType.Pointer,
+            ReturnPointeeType = LiteralType.Integer,
+            Body = [],
+            Span = PlaceholderSpan
+        };
+
+        BlazorDiagram diagram = Build(WrapInProgram(function));
+
+        TopsyTurvyVisualNodeModel opener = Node(diagram, "FunctionBodyOpener");
+        opener.Subtitle.ShouldBe("locate → GALLERY PICTURE OF PEER");
+        opener.PointerPointeeLiteralType.ShouldBe(LiteralType.Integer);
+    }
+
+    /// <summary>
     /// Tests that a function with a return type includes the arrow and type keyword in its subtitle.
     /// </summary>
     [Fact]
