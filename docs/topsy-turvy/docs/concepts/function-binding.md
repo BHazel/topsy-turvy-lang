@@ -96,7 +96,7 @@ Scanning enforces a number of rules on every attributed method, failing immediat
 
 ### The Type Map
 
-The bound parameters and return type of a method are ordinary CLR types, such as `int` or `string`, but the Type Checker, Runtime and Analysis all work in terms of Topsy Turvy `LiteralType` values. `ClrTypeMap` is the single place this conversion happens, mapping each of the CLR numeric, string, character and boolean types onto its corresponding `LiteralType`, and a one-dimensional array of any of these onto an array of the corresponding element type. A CLR type with no entry in this map, or a nested array, cannot be used as a bound parameter or return type, and scanning fails.
+The bound parameters and return type of a method are ordinary CLR types, such as `int` or `string`, but the Type Checker, Runtime and Analysis all work in terms of Topsy Turvy `LiteralType` values. `ClrTypeMap` is the single place this conversion happens, mapping each of the CLR numeric, string, character and boolean types onto its corresponding `LiteralType`, and a one-dimensional array of any of these onto an array of the corresponding element type. A CLR type with no entry in this map, including any pointer type, or a nested array, cannot be used as a bound parameter or return type, and scanning fails.
 
 ### Function Descriptions
 

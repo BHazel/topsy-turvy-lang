@@ -37,7 +37,9 @@ Each entry in the table is a `SymbolInfo` object, which records the following pr
 |`Name`|`string`|The declared name, e.g. `TotalLords`.|
 |`Kind`|`SymbolKind`|Whether the symbol is a variable, function or parameter (please see below).|
 |`TypeDisplayName`|`string?`|The Topsy Turvy type keyword for variables, for example `PEER` or `FATHOM`.|
-|`TypedParameters`|`IReadOnlyList<TypedParameter>?`|The typed parameters for function symbols.  Each `TypedParameter` record carries the parameter `Name`, declared `LiteralType` and source `Span`.|
+|`TypedParameters`|`IReadOnlyList<TypedParameter>?`|The typed parameters for function symbols.  Each `TypedParameter` record carries the parameter `Name`, declared `LiteralType`, source `Span` and, for array and pointer parameters, the element or pointee type.|
+|`DeclaredArrayElementType`|`LiteralType?`|The element type of a symbol, or of a function return value, declared as an array.|
+|`DeclaredPointeeType`|`LiteralType?`|The pointee type of a symbol, or of a function return value, declared as a pointer.|
 |`DefinitionLine`|`int`|The 1-indexed source line where the symbol is declared.  `0` means the position could not be determined.|
 |`DefinitionColumn`|`int`|The 1-indexed source column where the symbol name begins.  `0` means the position could not be determined.|
 |`Documentation`|`DocumentationComment?`|The documentation associated with the symbol.|

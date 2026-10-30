@@ -51,7 +51,7 @@ Once every Topsy Turvy function signature has been collected, a further step rec
 
 ### Pass 2: Statement and Expression Type Checking
 
-The second pass walks every node in the programme carrying four parallel scope stacks:
+The second pass walks every node in the programme carrying the scope stacks below, plus two tables that record inner types for expressions:
 
 |Stack|Contents|Lifetime|
 |-|-|-|
@@ -59,6 +59,10 @@ The second pass walks every node in the programme carrying four parallel scope s
 |Array Element Type|Maps of array variable name to element `LiteralType`, mirrors the Scope Stack frame structure.  The literal type for an array is `Array` with no type information, which this stack stores.|Same lifetime as Scope Stack.|
 |Pointer Pointee Type|Maps of pointer variable name to declared pointee `LiteralType`, mirrors the Array Element Type stack in the same way and for the same reason: the literal type for a pointer is `Pointer` with no type information of its own.|Same lifetime as Scope Stack.|
 |Function Return Type|The declared return type `LiteralType?` of the enclosing function or `null` for void.|Pushed on function entry and popped on exit.|
+|Function Return Element Type|The declared array element type `LiteralType?` of the enclosing function, `null` when the function does not return an array.|Pushed on function entry and popped on exit.|
+|Function Return Pointee Type|The declared pointer pointee type `LiteralType?` of the enclosing function, `null` when the function does not return a pointer.|Pushed on function entry and popped on exit.|
+
+The scope stacks cover variables and parameters.  An expression that is not a plain variable, such as a `SUMMON` of a function returning an array, a pointer produced by `GALLERY PICTURE TO` or pointer arithmetic, or a ternary of arrays or pointers, has its inner type recorded in one of two tables keyed by node identity, `expressionElementTypes` and `expressionPointeeTypes`.  They exist because the inferred type of an expression is a bare `LiteralType`, which cannot carry an element or pointee type.  An inner type is absent only after an error has already been reported for the expression, in which case the comparison is skipped so one mistake does not produce a second, misleading diagnostic.
 
 Each expression node in the AST is visited to infer its type and the result is recorded in the `SemanticModel`.  Statement nodes are checked against the inferred types of their constituent expressions.  Examples include:
 
@@ -72,6 +76,10 @@ Each expression node in the AST is visited to infer its type and the result is r
 * **`AND SO I FIND`:** The expression type must match the enclosing function return type.  Using it in a void function is an error.
 * **`A HIDEOUS CURSE ON`:** The payload must be `YARN`.
 * **`PRAY TELL`:** The target variable must be declared as `YARN`.
+* **Array and Pointer Arguments, Returns and Assignments:** Wherever an array or pointer is passed to a parameter, returned by `AND SO I FIND` or assigned, it must match exactly:
+    * An array must have the declared element type, and a pointer the declared pointee type.
+    * No numeric widening applies to either.
+    * Functions that differ only in an array element type or a pointer pointee type are distinct overloads, so each `FunctionSignature` records these types alongside the parameter types.
 * **Array Element Assignment:** The assigned value must match the array declared element type.
 * **`GALLERY PICTURE TO` (Address-Of):** The target must be an already-declared variable whose type, or whose element type for an array or `STITCH` for a `YARN`, exactly matches the pointer declared pointee type.  Unlike ordinary assignment, matching is exact: no numeric widening is permitted, since a pointer aliases real storage and a write through it must preserve that storage actual type.
 * **`VIEW FROM ... IS APPOINTED` (Dereference Assignment):** The assigned value must be compatible with the pointer declared pointee type, following the normal widening hierarchy, since this is an ordinary write to existing storage rather than a re-point.
@@ -79,6 +87,21 @@ Each expression node in the AST is visited to infer its type and the result is r
 Type compatibility follows a **widening hierarchy** for numeric types.  Narrower integer and floating-point types are considered compatible with wider ones, e.g. `PEER` is compatible with `FATHOM`.  All other combinations are strict.
 
 Expression casts (`AS IT WERE` ... `AS A`) are trusted at compile time: the type checker records the declared target type as the inferred type of the cast expression without verifying that the conversion is safe.  This is a deliberate design decision: cast safety is the programmer's responsibility and is enforced at runtime by the interpreter `CastTo()` method.
+
+#### Overload Resolution
+
+Once the tiered lookup above has found the functions sharing a name, the call is resolved among them in three steps:
+
+1. Candidates whose parameter count differs from the argument count are discarded.
+2. Each remaining candidate is scored by summing a cost for every argument:
+    * An argument of exactly the parameter type costs nothing.
+    * A numeric argument that widens to the parameter type costs the distance between the two along the widening order, so `PEER` to `FATHOM` costs more than `PEER` to `CHANCELLOR`.
+    * An array or pointer argument costs nothing if its element or pointee type is identical to the parameter, and otherwise rejects the candidate, since these types never widen.
+    * Any other argument the parameter cannot accept rejects the candidate.
+    * An argument whose type could not be inferred is skipped, because an error has already been reported for it and a second, misleading overload diagnostic would only add noise.
+3. The lowest score wins.  Two candidates tied on the lowest score make the call ambiguous and no surviving candidate is a no-matching-overload error.
+
+The `Interpreter` repeats this scoring at runtime over the evaluated argument values, since the checker does not hand its chosen overload to the interpreter.  This is why `TopsyTurvyValue` arrays and pointers carry their element and pointee types.
 
 ## Integration with the Pipeline
 
