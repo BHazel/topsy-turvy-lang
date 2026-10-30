@@ -74,6 +74,13 @@ namespace BWHazel.TopsyTurvy.UtopIR.Emitters.Cil;
 ///   which is ignored, and only the IL text is returned in <see cref="CilEmitResult.IlSource"/>.
 /// </para>
 /// <para>
+/// ### Referencing the Output
+/// <see cref="PersistedAssemblyBuilder"/> is given the running <c>object</c> assembly as its core library, which
+/// is the implementation assembly <c>System.Private.CoreLib</c>. Compilers only resolve the reference assembly
+/// <c>System.Runtime</c>, so the finished bytes are passed through <see cref="CilReferenceAssemblyRetargeter"/>
+/// before use. This applies to both <c>Library</c> and <c>Executable</c> output.
+/// </para>
+/// <para>
 /// ### IL Source
 /// Regardless of <see cref="CilOutputKind"/>, the type is always finalised and the assembly is always
 /// serialized to an in-memory stream.  This in-memory copy is what feeds <see cref="CilGenerator.ToIlText"/>,
@@ -279,6 +286,7 @@ public sealed class CilEmitter
         byte[] assemblyBytes = options.OutputKind == CilOutputKind.Executable
             ? this.BuildExecutablePeBytes(assemblyBuilder, mainMethod)
             : this.BuildLibraryPeBytes(assemblyBuilder);
+        assemblyBytes = CilReferenceAssemblyRetargeter.Retarget(assemblyBytes);
 
         if (options.OutputKind == CilOutputKind.Executable)
         {

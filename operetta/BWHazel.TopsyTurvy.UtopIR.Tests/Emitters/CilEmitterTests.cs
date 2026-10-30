@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using BWHazel.TopsyTurvy.UtopIR.Ast;
 using BWHazel.TopsyTurvy.UtopIR.Emitters.Cil;
 
@@ -2209,6 +2212,65 @@ public class CilEmitterTests
             {
                 File.Delete(outputPath);
             }
+        }
+    }
+
+    /// <summary>
+    /// Tests that a <see cref="CilOutputKind.Library"/> assembly references <c>System.Runtime</c> and not <c>System.Private.CoreLib</c>.
+    /// </summary>
+    [Fact]
+    public void Emit_LibraryOutputKind_ReferencesSystemRuntimeNotPrivateCoreLib()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+
+        IReadOnlyList<string> references = EmitAndReadAssemblyReferences(program, CilOutputKind.Library);
+
+        references.ShouldContain("System.Runtime");
+        references.ShouldNotContain("System.Private.CoreLib");
+    }
+
+    /// <summary>
+    /// Tests that an <see cref="CilOutputKind.Executable"/> assembly references <c>System.Runtime</c> and not <c>System.Private.CoreLib</c>.
+    /// </summary>
+    [Fact]
+    public void Emit_ExecutableOutputKind_ReferencesSystemRuntimeNotPrivateCoreLib()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+
+        IReadOnlyList<string> references = EmitAndReadAssemblyReferences(program, CilOutputKind.Executable);
+
+        references.ShouldContain("System.Runtime");
+        references.ShouldNotContain("System.Private.CoreLib");
+    }
+
+    /// <summary>
+    /// Emits a programme to a temporary file and returns the simple names of its assembly references.
+    /// </summary>
+    /// <param name="program">The UtopIR programme to emit.</param>
+    /// <param name="outputKind">The kind of assembly to emit.</param>
+    /// <returns>The names of every assembly the emitted file references.</returns>
+    private static IReadOnlyList<string> EmitAndReadAssemblyReferences(UtopIRProgram program, CilOutputKind outputKind)
+    {
+        string assemblyName = $"TopsyTurvyCilTest_{Guid.NewGuid():N}";
+        string outputPath = Path.Combine(Path.GetTempPath(), assemblyName + ".dll");
+
+        try
+        {
+            new CilEmitter().Emit(program, new CilEmitOptions(assemblyName, outputPath, outputKind));
+
+            using FileStream stream = File.OpenRead(outputPath);
+            using PEReader peReader = new(stream);
+            MetadataReader metadataReader = peReader.GetMetadataReader();
+            return [.. metadataReader.AssemblyReferences.Select(handle => metadataReader.GetString(metadataReader.GetAssemblyReference(handle).Name))];
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+            {
+                File.Delete(outputPath);
+            }
+
+            File.Delete(Path.ChangeExtension(outputPath, ".runtimeconfig.json"));
         }
     }
 }

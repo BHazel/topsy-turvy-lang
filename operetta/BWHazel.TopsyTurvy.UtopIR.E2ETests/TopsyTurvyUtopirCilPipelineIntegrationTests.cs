@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using BWHazel.TopsyTurvy.Parser;
@@ -1234,6 +1235,53 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             typeof(string),
             [typeof(ITopsyTurvyIO)])
     ];
+
+    /// <summary>
+    /// Tests that a library emitted by the <see cref="CilEmitter"/> can be referenced and called from a .NET project.
+    /// </summary>
+    [Fact]
+    public void Pipeline_EmittedLibrary_CanBeReferencedFromCSharpProject()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(7))])]);
+        string workingDirectory = Path.Combine(Path.GetTempPath(), $"TopsyTurvyReferenceTest_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workingDirectory);
+
+        try
+        {
+            string libraryPath = Path.Combine(workingDirectory, "Emitted.dll");
+            new CilEmitter().Emit(program, new CilEmitOptions("Emitted", libraryPath, CilOutputKind.Library));
+            File.WriteAllText(Path.Combine(workingDirectory, "Consumer.csproj"), """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                    <OutputType>Library</OutputType>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <Reference Include="Emitted">
+                      <HintPath>Emitted.dll</HintPath>
+                    </Reference>
+                  </ItemGroup>
+                </Project>
+                """);
+            File.WriteAllText(Path.Combine(workingDirectory, "Consumer.cs"), "public static class Consumer { public static int Call() => Opera.Main([]); }");
+
+            using Process process = Process.Start(new ProcessStartInfo("dotnet", "build --nologo")
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            process.ExitCode.ShouldBe(0, output);
+        }
+        finally
+        {
+            Directory.Delete(workingDirectory, recursive: true);
+        }
+    }
 
     /// <summary>
     /// The <see cref="ConsoleIO"/> implementation of <see cref="ITopsyTurvyIO"/>, so a real,
