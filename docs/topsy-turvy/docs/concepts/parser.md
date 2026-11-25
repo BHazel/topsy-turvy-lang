@@ -69,6 +69,12 @@ The `ParseResult` type returned from the `TryParse()` method contains:
 * A `Diagnostics` collection with a list of parsing diagnostics, such as errors or warnings, even on a successful parse.
 * A `Success` property indicating whether a successful parse occurred.
 
+### Loading Imported Files
+
+The `ImportLoader` class loads the files a programme imports.  Its `CollectImports()` method takes a parsed `ProgramNode` and a `Func<string, string?>` delegate that turns an import path into source text, and returns an `ImportLoadResult` holding the parsed files and a message for each import that could not be loaded.
+
+Because the delegate is the only way the loader reads source, the loader never touches the file system, and each host decides for itself how a path becomes text.  Imports of imported files are followed, each path is loaded once so an import cycle ends, and every file is listed after the files it imports.  A file that cannot be found or parsed is recorded as an error and skipped so the remaining imports still load.  The loader is shared by the [Type Checker](./type-checker.md).
+
 ### Source Span Capture
 
 As the parser builds each AST node it captures the absolute character offset at the start and end of each parsed construct using a position-capture parser that reads the cursor position without consuming any input.  These offsets are translated to original source line and column positions via the `SourceMap` produced by the [Pre-Processor](./pre-processor.md).

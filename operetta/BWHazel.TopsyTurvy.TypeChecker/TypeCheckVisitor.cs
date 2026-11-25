@@ -218,7 +218,15 @@ internal sealed class TypeCheckVisitor
         this.pointerPointeeTypeStack.Push(new(StringComparer.Ordinal));
 
         this.entryNamespace = this.FindNamespaceDeclaration(program.Statements);
-        this.CollectFunctionSignatures(program.Statements, sourceFileResolver, visitedImports: [], namespacePrefix: this.entryNamespace);
+        if (sourceFileResolver is not null)
+        {
+            foreach (ImportedSourceFile imported in ImportLoader.CollectImports(program, sourceFileResolver).Files)
+            {
+                this.CollectFunctionSignatures(imported.Program.Statements, this.FindNamespaceDeclaration(imported.Program.Statements));
+            }
+        }
+
+        this.CollectFunctionSignatures(program.Statements, namespacePrefix: this.entryNamespace);
         this.SeedExternalFunctionSignatures(externalFunctions ?? BindingCatalogue.Default);
         this.CheckStatements(program.Statements);
 
@@ -306,22 +314,20 @@ internal sealed class TypeCheckVisitor
             : $"{namespacePrefix}.{name}";
 
     /// <summary>
-    /// Walks the AST to collect all function signatures, including nested functions and those defined in
-    /// imported files and stores them in the <see cref="SemanticModel"/>.
+    /// Walks the AST to collect all function signatures, including nested functions, and stores them in the <see cref="SemanticModel"/>.
     /// </summary>
     /// <param name="statements">The list of statements to process.</param>
-    /// <param name="sourceFileResolver">An optional delegate that resolves an import filename to its source text, <c>null</c> to leave imported functions unresolved.</param>
-    /// <param name="visitedImports">
-    /// The filenames already imported in this pass, so a circular <c>PRAY ADMIT</c> chain terminates rather
-    /// than recursing indefinitely.
-    /// </param>
     /// <param name="namespacePrefix">
     /// The dot-joined namespace path every function signature collected from <paramref name="statements"/>
     /// is qualified with, or <c>null</c> for the global namespace.  A nested function definition inherits
     /// the same prefix as its enclosing statement list, since a namespace declaration cannot itself be
     /// nested inside a function body.
     /// </param>
-    private void CollectFunctionSignatures(IReadOnlyList<Statement> statements, Func<string, string?>? sourceFileResolver, HashSet<string> visitedImports, string? namespacePrefix)
+    /// <remarks>
+    /// Functions from imported files are collected by calling this once per file, since
+    /// <see cref="ImportLoader"/> has already loaded every import, however deeply nested.
+    /// </remarks>
+    private void CollectFunctionSignatures(IReadOnlyList<Statement> statements, string? namespacePrefix)
     {
         foreach (Statement statement in statements)
         {
@@ -350,41 +356,8 @@ internal sealed class TypeCheckVisitor
                     this.model.AddFunctionSignature(key, signature);
                 }
 
-                this.CollectFunctionSignatures(function.Body, sourceFileResolver, visitedImports, namespacePrefix);
+                this.CollectFunctionSignatures(function.Body, namespacePrefix);
             }
-            else if (statement is ImportNode importNode && sourceFileResolver is not null && visitedImports.Add(importNode.FilePath))
-            {
-                this.CollectImportedFunctionSignatures(importNode.FilePath, sourceFileResolver, visitedImports);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Resolves and parses a <c>PRAY ADMIT</c> import and collects its function signatures.
-    /// </summary>
-    /// <remarks>
-    /// An unresolvable or unparsable import is silently skipped here, since it will surface as
-    /// a proper runtime diagnostic at execution time.  The first pass makes already-valid
-    /// imported functions known.  The imported file own namespace, if it declares one via
-    /// <c>TOWN</c>, is discovered independently of the importing file namespace and used to
-    /// qualify only the functions collected from this call.
-    /// </remarks>
-    /// <param name="filePath">The imported file's path, as written in the <c>PRAY ADMIT</c> statement.</param>
-    /// <param name="sourceFileResolver">Resolves an import's filename to its source text.</param>
-    /// <param name="visitedImports">The filenames already imported in this pass.</param>
-    private void CollectImportedFunctionSignatures(string filePath, Func<string, string?> sourceFileResolver, HashSet<string> visitedImports)
-    {
-        string? importedSource = sourceFileResolver(filePath);
-        if (importedSource is null)
-        {
-            return;
-        }
-
-        ParseResult parseResult = new TopsyTurvyParser().TryParse(importedSource);
-        if (parseResult.Success && parseResult.Program is not null)
-        {
-            string? importedNamespace = this.FindNamespaceDeclaration(parseResult.Program.Statements);
-            this.CollectFunctionSignatures(parseResult.Program.Statements, sourceFileResolver, visitedImports, importedNamespace);
         }
     }
 

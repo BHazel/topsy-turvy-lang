@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using BWHazel.TopsyTurvy.UtopIR.Ast;
 using BWHazel.TopsyTurvy.UtopIR.Emitters.Cil;
 
@@ -1531,7 +1534,7 @@ public class CilEmitterTests
             assembly.EntryPoint.ShouldNotBeNull();
             assembly.EntryPoint!.Name.ShouldBe("Main");
 
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = (assembly.GetType($"{assemblyName}.Opera") ?? assembly.GetType("Opera"))!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             ((int)mainMethod.Invoke(null, [Array.Empty<string>()])!).ShouldBe(9);
         }
@@ -1866,7 +1869,7 @@ public class CilEmitterTests
             emitter.Emit(program, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library, externalFunctions, hostInjectedServices));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = (assembly.GetType($"{assemblyName}.Opera") ?? assembly.GetType("Opera"))!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             return (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
         }
@@ -1895,7 +1898,7 @@ public class CilEmitterTests
             emitter.Emit(program, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = (assembly.GetType($"{assemblyName}.Opera") ?? assembly.GetType("Opera"))!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             return (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
         }
@@ -2198,7 +2201,7 @@ public class CilEmitterTests
             CilEmitResult result = emitter.Emit(program, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = (assembly.GetType($"{assemblyName}.Opera") ?? assembly.GetType("Opera"))!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
             return (exitCode, result.IlSource);
@@ -2209,6 +2212,160 @@ public class CilEmitterTests
             {
                 File.Delete(outputPath);
             }
+        }
+    }
+
+    /// <summary>
+    /// Tests that a <see cref="CilOutputKind.Library"/> assembly references <c>System.Runtime</c> and not <c>System.Private.CoreLib</c>.
+    /// </summary>
+    [Fact]
+    public void Emit_LibraryOutputKind_ReferencesSystemRuntimeNotPrivateCoreLib()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+
+        IReadOnlyList<string> references = EmitAndReadAssemblyReferences(program, CilOutputKind.Library);
+
+        references.ShouldContain("System.Runtime");
+        references.ShouldNotContain("System.Private.CoreLib");
+    }
+
+    /// <summary>
+    /// Tests that an <see cref="CilOutputKind.Executable"/> assembly references <c>System.Runtime</c> and not <c>System.Private.CoreLib</c>.
+    /// </summary>
+    [Fact]
+    public void Emit_ExecutableOutputKind_ReferencesSystemRuntimeNotPrivateCoreLib()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+
+        IReadOnlyList<string> references = EmitAndReadAssemblyReferences(program, CilOutputKind.Executable);
+
+        references.ShouldContain("System.Runtime");
+        references.ShouldNotContain("System.Private.CoreLib");
+    }
+
+    /// <summary>
+    /// Emits a programme to a temporary file and returns the simple names of its assembly references.
+    /// </summary>
+    /// <param name="program">The UtopIR programme to emit.</param>
+    /// <param name="outputKind">The kind of assembly to emit.</param>
+    /// <returns>The names of every assembly the emitted file references.</returns>
+    private static IReadOnlyList<string> EmitAndReadAssemblyReferences(UtopIRProgram program, CilOutputKind outputKind)
+    {
+        string assemblyName = $"TopsyTurvyCilTest_{Guid.NewGuid():N}";
+        string outputPath = Path.Combine(Path.GetTempPath(), assemblyName + ".dll");
+
+        try
+        {
+            new CilEmitter().Emit(program, new CilEmitOptions(assemblyName, outputPath, outputKind));
+
+            using FileStream stream = File.OpenRead(outputPath);
+            using PEReader peReader = new(stream);
+            MetadataReader metadataReader = peReader.GetMetadataReader();
+            return [.. metadataReader.AssemblyReferences.Select(handle => metadataReader.GetString(metadataReader.GetAssemblyReference(handle).Name))];
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+            {
+                File.Delete(outputPath);
+            }
+
+            File.Delete(Path.ChangeExtension(outputPath, ".runtimeconfig.json"));
+        }
+    }
+
+    /// <summary>
+    /// Tests that a programme with no namespaces and no root namespace places its types in a namespace named after the assembly.
+    /// </summary>
+    [Fact]
+    public void Emit_NoNamespacesAndNoRootNamespace_UsesAssemblyNameAsNamespace()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+
+        IReadOnlyList<string> typeNames = EmitAndReadTypeNames(program, rootNamespace: null, functionClasses: null);
+
+        typeNames.ShouldContain("Layout.Opera");
+        typeNames.ShouldContain("Layout.PointerHandle");
+    }
+
+    /// <summary>
+    /// Tests that a configured root namespace holds the namespace hierarchy of a namespaced function and the class chosen for it.
+    /// </summary>
+    [Fact]
+    public void Emit_NamespacedFunctionWithRootAndClass_NestsNamespaceInsideRootOnMappedClass()
+    {
+        UtopIRProgram program = new([
+            new UtopIRFunctionDefinition("Aesthetic*Writing*GetAnswer", [], new(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(42))]),
+            new UtopIRFunctionDefinition("Opera", [], new(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(1))])]);
+        Dictionary<string, string> functionClasses = new() { ["Aesthetic*Writing*GetAnswer"] = "Poems" };
+
+        IReadOnlyList<string> typeNames = EmitAndReadTypeNames(program, rootNamespace: "Mikado.Titipu", functionClasses);
+
+        typeNames.ShouldContain("Mikado.Titipu.Aesthetic.Writing.Poems");
+        typeNames.ShouldContain("Mikado.Titipu.Opera");
+        typeNames.ShouldContain("Mikado.Titipu.PointerHandle");
+    }
+
+    /// <summary>
+    /// Tests that a function mapped to a class other than <c>Opera</c> can still be called from <c>Opera</c> through <c>summon.find</c>.
+    /// </summary>
+    [Fact]
+    public void Emit_SummonFunctionOnMappedClass_RunsSuccessfully()
+    {
+        UtopIRProgram program = new([
+            new UtopIRFunctionDefinition("GetAnswer", [], new(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(42))]),
+            new UtopIRFunctionDefinition("Opera", [], new(UtopIRType.Peer), [
+                new SummonFindInstruction(new UtopIRVariable("answer"), new FunctionReference("GetAnswer"), []),
+                new FindInstruction(new VariableOperand(new UtopIRVariable("answer")))])]);
+        string assemblyName = $"TopsyTurvyCilTest_{Guid.NewGuid():N}";
+        string outputPath = Path.Combine(Path.GetTempPath(), assemblyName + ".dll");
+
+        try
+        {
+            new CilEmitter().Emit(program, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library, FunctionClasses: new Dictionary<string, string>()
+                {
+                    ["GetAnswer"] = "Helpers"
+                }));
+
+            Assembly assembly = Assembly.LoadFrom(outputPath);
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
+            int exitCode = (int)operaType.GetMethod("Main")!.Invoke(null, [Array.Empty<string>()])!;
+
+            exitCode.ShouldBe(42);
+            assembly.GetType($"{assemblyName}.Helpers")!.GetMethod("GetAnswer").ShouldNotBeNull();
+        }
+        finally
+        {
+            File.Delete(outputPath);
+        }
+    }
+
+    /// <summary>
+    /// Emits a programme as a library and returns the full names of the types it defines.
+    /// </summary>
+    /// <param name="program">The UtopIR programme to emit.</param>
+    /// <param name="rootNamespace">The root namespace option.</param>
+    /// <param name="functionClasses">The function class option.</param>
+    /// <returns>The full type names defined in the emitted assembly.</returns>
+    private static IReadOnlyList<string> EmitAndReadTypeNames(UtopIRProgram program, string? rootNamespace, IReadOnlyDictionary<string, string>? functionClasses)
+    {
+        string outputPath = Path.Combine(Path.GetTempPath(), $"Layout_{Guid.NewGuid():N}.dll");
+
+        try
+        {
+            new CilEmitter().Emit(program, new CilEmitOptions("Layout", outputPath, CilOutputKind.Library, RootNamespace: rootNamespace, FunctionClasses: functionClasses));
+
+            using FileStream stream = File.OpenRead(outputPath);
+            using PEReader peReader = new(stream);
+            MetadataReader metadataReader = peReader.GetMetadataReader();
+            return [.. metadataReader.TypeDefinitions
+                .Select(handle => metadataReader.GetTypeDefinition(handle))
+                .Where(type => metadataReader.GetString(type.Name) != "<Module>")
+                .Select(type => $"{metadataReader.GetString(type.Namespace)}.{metadataReader.GetString(type.Name)}".TrimStart('.'))];
+        }
+        finally
+        {
+            File.Delete(outputPath);
         }
     }
 }

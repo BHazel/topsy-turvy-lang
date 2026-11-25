@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BWHazel.TopsyTurvy.UtopIR.Transformer.VariableNameFormatters;
 
 namespace BWHazel.TopsyTurvy.Cli.OptionsResolvers;
@@ -18,18 +19,23 @@ public static class VariableFormatConfig
     /// <param name="tiptoe">A value indicating whether to suppress panels and colours.</param>
     /// <param name="modeDescription">A human-readable description of the requested mode.</param>
     /// <param name="defaultFormat">The format to use when <c>varFormat</c> is not given.</param>
+    /// <param name="otherSupportedKeys">The other <c>--config</c> keys the caller handles, which are not reported as unrecognised, or <c>null</c> for none.</param>
     /// <returns>The resolved <see cref="VariableNameFormat"/>.</returns>
     /// <exception cref="ToolchainConfigException">Thrown when <c>varFormat</c> is given an unsupported value.</exception>
-    public static VariableNameFormat Resolve(IReadOnlyDictionary<string, string> config, bool tiptoe, string modeDescription, VariableNameFormat defaultFormat = VariableNameFormat.Numeric)
+    public static VariableNameFormat Resolve(IReadOnlyDictionary<string, string> config, bool tiptoe, string modeDescription, VariableNameFormat defaultFormat = VariableNameFormat.Numeric, IReadOnlyCollection<string>? otherSupportedKeys = null)
     {
         VariableNameFormat format = defaultFormat;
-        List<string> unrecognizedKeys = [];
+        List<string> unrecognisedKeys = [];
 
         foreach (KeyValuePair<string, string> entry in config)
         {
             if (!string.Equals(entry.Key, Key, StringComparison.OrdinalIgnoreCase))
             {
-                unrecognizedKeys.Add(entry.Key);
+                if (otherSupportedKeys is null || !otherSupportedKeys.Contains(entry.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    unrecognisedKeys.Add(entry.Key);
+                }
+
                 continue;
             }
 
@@ -41,11 +47,11 @@ public static class VariableFormatConfig
             };
         }
 
-        if (unrecognizedKeys.Count > 0)
+        if (unrecognisedKeys.Count > 0)
         {
             PanelHelper.ReportUserWarning(
                 tiptoe,
-                $"{modeDescription} only supports the --config key '{Key}'; ignoring: {string.Join(", ", unrecognizedKeys)}.");
+                $"{modeDescription} only supports the --config key(s) {string.Join(", ", new[] { Key }.Concat(otherSupportedKeys ?? []).Select(key => $"'{key}'"))}; ignoring: {string.Join(", ", unrecognisedKeys)}.");
         }
 
         return format;

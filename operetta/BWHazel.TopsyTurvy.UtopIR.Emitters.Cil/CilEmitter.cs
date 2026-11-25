@@ -21,12 +21,18 @@ namespace BWHazel.TopsyTurvy.UtopIR.Emitters.Cil;
 /// in the minimum required .NET assembly structure:
 /// * <c>AssemblyBuilder</c>: Sets the CLR assembly identity.
 /// * <c>ModuleBuilder</c>: Creates a single module inside the assembly.
-/// * Entry Point <c>TypeBuilder</c>: Defines a public static class named "Opera" to hold every function
-///   as a same-named static method, including the implicit <c>Opera</c> entry-point function: it is
-///   just another entry in <see cref="UtopIRProgram.Functions"/>, not special-cased here. A C#
+/// * Class <c>TypeBuilder</c>s: every function becomes a public static method on a public static class. A C#
 ///   <c>static class</c> compiles to exactly <c>TypeAttributes.Abstract | TypeAttributes.Sealed</c>,
 ///   the CLR way of forbidding instantiation, which is correct here since every method is static and
-///   never needs an instance.
+///   never needs an instance. The implicit <c>Opera</c> entry-point function is just another entry in
+///   <see cref="UtopIRProgram.Functions"/>, not special-cased here, and lives on a class named "Opera".
+///   The other functions go on the class named for them in <see cref="CilEmitOptions.FunctionClasses"/>,
+///   or on "Opera" when they have no entry.  Classes are created on first use.
+/// * Namespaces: the namespace segments of a UtopIR function name become .NET namespaces, nested inside
+///   <see cref="CilEmitOptions.RootNamespace"/>. With no root namespace the assembly name is used when the
+///   programme has no namespaced functions, and otherwise the hierarchy starts at the top level. The
+///   "Opera" class, <c>Main</c> and <c>PointerHandle</c> always sit in the root itself. The method name is
+///   the last segment of the UtopIR name.
 /// * Function <c>MethodBuilder</c>s: defined in two passes (see <see cref="Emit"/>). The first pass
 ///   defines the signature of every function, so a forward reference or recursive call resolves to a
 ///   <see cref="MethodBuilder"/> regardless of declaration order. The second pass emits the body
@@ -72,6 +78,13 @@ namespace BWHazel.TopsyTurvy.UtopIR.Emitters.Cil;
 ///   a companion <c>runtimeconfig.json</c> so the output can be launched with <c>dotnet &lt;path&gt;</c>.
 /// * <see cref="CilOutputKind"/><c>.IlSourceOnly</c>: Nothing is written to <see cref="CilEmitOptions.OutputPath"/>,
 ///   which is ignored, and only the IL text is returned in <see cref="CilEmitResult.IlSource"/>.
+/// </para>
+/// <para>
+/// ### Referencing the Output
+/// <see cref="PersistedAssemblyBuilder"/> is given the running <c>object</c> assembly as its core library, which
+/// is the implementation assembly <c>System.Private.CoreLib</c>. Compilers only resolve the reference assembly
+/// <c>System.Runtime</c>, so the finished bytes are passed through <see cref="CilReferenceAssemblyRetargeter"/>
+/// before use. This applies to both <c>Library</c> and <c>Executable</c> output.
 /// </para>
 /// <para>
 /// ### IL Source
@@ -136,12 +149,12 @@ public sealed class CilEmitter
         PersistedAssemblyBuilder assemblyBuilder = new(assemblyName, typeof(object).Assembly);
         ModuleBuilder moduleBuilder = assemblyBuilder.DefineDynamicModule(options.AssemblyName);
 
-        TypeBuilder typeBuilder = moduleBuilder.DefineType(
-            name: "Opera",
-            attr: TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed);
+        string rootNamespace = this.ResolveRootNamespace(program, options);
+        Dictionary<string, TypeBuilder> typeBuilders = [];
+        TypeBuilder typeBuilder = this.GetOrDefineClass(moduleBuilder, typeBuilders, rootNamespace, "Opera");
 
         TypeBuilder pointerHandleTypeBuilder = moduleBuilder.DefineType(
-            name: "PointerHandle",
+            name: CilNaming.JoinNamespace([rootNamespace, "PointerHandle"]),
             attr: TypeAttributes.Public | TypeAttributes.SequentialLayout | TypeAttributes.Sealed,
             parent: typeof(ValueType));
         FieldBuilder pointerHandleContainerField = pointerHandleTypeBuilder.DefineField("Container", typeof(object), FieldAttributes.Public);
@@ -167,8 +180,10 @@ public sealed class CilEmitter
                 ? this.MapTermTypeToClrType(returnType)
                 : typeof(void);
 
-            MethodBuilder method = typeBuilder.DefineMethod(
-                name: function.Name,
+            (string classNamespace, string className, string methodName) = this.ResolveLayout(function.Name, rootNamespace, options);
+            TypeBuilder functionTypeBuilder = this.GetOrDefineClass(moduleBuilder, typeBuilders, classNamespace, className);
+            MethodBuilder method = functionTypeBuilder.DefineMethod(
+                name: methodName,
                 attributes: MethodAttributes.Public | MethodAttributes.Static,
                 returnType: returnClrType,
                 parameterTypes: parameterClrTypes);
@@ -179,6 +194,7 @@ public sealed class CilEmitter
             }
 
             functionMethods[function.Name] = method;
+            cilGenerator.RegisterMethod($"{CilNaming.JoinNamespace([classNamespace, className])}::{methodName}", function.Name);
             if (function.Name != "Opera")
             {
                 externalFunctions[function.Name] = new CilExternalFunction(
@@ -198,7 +214,7 @@ public sealed class CilEmitter
         {
             MethodBuilder method = functionMethods[function.Name];
             ILGenerator ilGenerator = method.GetILGenerator();
-            cilGenerator.CurrentMethodName = function.Name;
+            cilGenerator.CurrentMethodName = $"{method.DeclaringType!.FullName}::{method.Name}";
 
             Dictionary<string, LocalBuilder> locals = [];
             Dictionary<string, UtopIRType> localTypes = [];
@@ -264,13 +280,17 @@ public sealed class CilEmitter
             returnType: typeof(int),
             parameterTypes: [typeof(string[])]);
         mainMethod.DefineParameter(1, ParameterAttributes.None, "args");
+        cilGenerator.RegisterMethod($"{typeBuilder.FullName}::Main", "Main");
 
         ILGenerator mainIlGenerator = mainMethod.GetILGenerator();
         mainIlGenerator.Emit(OpCodes.Call, functionMethods["Opera"]);
         mainIlGenerator.Emit(OpCodes.Ret);
 
         pointerHandleTypeBuilder.CreateType();
-        typeBuilder.CreateType();
+        foreach (TypeBuilder classBuilder in typeBuilders.Values)
+        {
+            classBuilder.CreateType();
+        }
 
         // PersistedAssemblyBuilder throws "Cannot populate assembly metadata multiple times" if its
         // metadata is generated more than once, so the PE bytes must be produced exactly once here
@@ -279,6 +299,7 @@ public sealed class CilEmitter
         byte[] assemblyBytes = options.OutputKind == CilOutputKind.Executable
             ? this.BuildExecutablePeBytes(assemblyBuilder, mainMethod)
             : this.BuildLibraryPeBytes(assemblyBuilder);
+        assemblyBytes = CilReferenceAssemblyRetargeter.Retarget(assemblyBytes);
 
         if (options.OutputKind == CilOutputKind.Executable)
         {
@@ -416,6 +437,70 @@ public sealed class CilEmitter
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Works out the root namespace that every emitted type is placed in.
+    /// </summary>
+    /// <param name="program">The programme being emitted.</param>
+    /// <param name="options">The emitter options.</param>
+    /// <returns>The configured root namespace, or the assembly name when none is configured and the programme uses no namespaces, or empty otherwise.</returns>
+    /// <remarks>
+    /// A programme that does use namespaces and has no configured root keeps its namespace hierarchy at the top level.
+    /// </remarks>
+    private string ResolveRootNamespace(UtopIRProgram program, CilEmitOptions options)
+    {
+        if (!string.IsNullOrEmpty(options.RootNamespace))
+        {
+            return options.RootNamespace;
+        }
+
+        bool usesNamespaces = program.Functions.Any(function => function.Name.Contains(UtopIRKeywords.NamespaceDelimiter));
+        return usesNamespaces
+            ? string.Empty
+            : CilNaming.ToNamespace(options.AssemblyName);
+    }
+
+    /// <summary>
+    /// Works out which .NET namespace, class and method name a UtopIR function becomes.
+    /// </summary>
+    /// <param name="functionName">The full UtopIR function name, with any namespace segments joined by the namespace delimiter.</param>
+    /// <param name="rootNamespace">The root namespace from <see cref="ResolveRootNamespace"/>.</param>
+    /// <param name="options">The emitter options, which supply the class for each function.</param>
+    /// <returns>The namespace, class name and method name.</returns>
+    private (string Namespace, string ClassName, string MethodName) ResolveLayout(string functionName, string rootNamespace, CilEmitOptions options)
+    {
+        string[] segments = functionName.Split(UtopIRKeywords.NamespaceDelimiter);
+        IEnumerable<string> namespaceParts = [rootNamespace, .. segments[..^1].Select(CilNaming.ToIdentifier)];
+        string className = "Opera";
+        if (functionName != "Opera" && options.FunctionClasses is not null && options.FunctionClasses.TryGetValue(functionName, out string? mappedClass))
+        {
+            className = mappedClass;
+        }
+
+        return (CilNaming.JoinNamespace(namespaceParts), className, segments[^1]);
+    }
+
+    /// <summary>
+    /// Gets the type builder for a class, defining it the first time it is needed.
+    /// </summary>
+    /// <param name="moduleBuilder">The module that owns the type.</param>
+    /// <param name="typeBuilders">The classes defined so far, keyed by full name.</param>
+    /// <param name="classNamespace">The class namespace, which may be empty.</param>
+    /// <param name="className">The class name.</param>
+    /// <returns>The public static class builder.</returns>
+    private TypeBuilder GetOrDefineClass(ModuleBuilder moduleBuilder, Dictionary<string, TypeBuilder> typeBuilders, string classNamespace, string className)
+    {
+        string fullName = CilNaming.JoinNamespace([classNamespace, className]);
+        if (!typeBuilders.TryGetValue(fullName, out TypeBuilder? typeBuilder))
+        {
+            typeBuilder = moduleBuilder.DefineType(
+                name: fullName,
+                attr: TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed);
+            typeBuilders[fullName] = typeBuilder;
+        }
+
+        return typeBuilder;
     }
 
     /// <summary>

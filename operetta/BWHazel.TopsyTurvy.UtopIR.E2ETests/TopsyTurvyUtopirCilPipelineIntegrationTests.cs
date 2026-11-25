@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using BWHazel.TopsyTurvy.Parser;
@@ -75,7 +76,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             emitResult.IlSource.ShouldContain("add");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -137,7 +138,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -201,7 +202,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -266,7 +267,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -323,7 +324,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -386,7 +387,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -455,7 +456,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             emitResult.IlSource.ShouldContain("mul");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -521,7 +522,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             emitResult.IlSource.ShouldContain("shl");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -582,7 +583,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -641,7 +642,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             new CilEmitter().Emit(utopIrProgram, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -702,7 +703,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             emitResult.IlSource.ShouldContain("conv.i8");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -759,7 +760,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             emitResult.IlSource.ShouldContain("conv.i8");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -826,7 +827,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library, StandardLibraryExternalFunctions, StandardLibraryHostInjectedServices));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -895,7 +896,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library, StandardLibraryExternalFunctions, StandardLibraryHostInjectedServices));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -972,7 +973,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library, StandardLibraryExternalFunctions, StandardLibraryHostInjectedServices));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -1030,7 +1031,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             new CilEmitter().Emit(utopIrProgram, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -1086,7 +1087,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             new CilEmitter().Emit(utopIrProgram, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -1200,7 +1201,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             new CilEmitter().Emit(utopIrProgram, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -1234,6 +1235,53 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             typeof(string),
             [typeof(ITopsyTurvyIO)])
     ];
+
+    /// <summary>
+    /// Tests that a library emitted by the <see cref="CilEmitter"/> can be referenced and called from a .NET project.
+    /// </summary>
+    [Fact]
+    public void Pipeline_EmittedLibrary_CanBeReferencedFromCSharpProject()
+    {
+        UtopIRProgram program = new([new UtopIRFunctionDefinition("Opera", [], new UtopIRTermType(UtopIRType.Peer), [new FindInstruction(new LiteralOperand(7))])]);
+        string workingDirectory = Path.Combine(Path.GetTempPath(), $"TopsyTurvyReferenceTest_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workingDirectory);
+
+        try
+        {
+            string libraryPath = Path.Combine(workingDirectory, "Emitted.dll");
+            new CilEmitter().Emit(program, new CilEmitOptions("Emitted", libraryPath, CilOutputKind.Library));
+            File.WriteAllText(Path.Combine(workingDirectory, "Consumer.csproj"), """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                    <OutputType>Library</OutputType>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <Reference Include="Emitted">
+                      <HintPath>Emitted.dll</HintPath>
+                    </Reference>
+                  </ItemGroup>
+                </Project>
+                """);
+            File.WriteAllText(Path.Combine(workingDirectory, "Consumer.cs"), "public static class Consumer { public static int Call() => Emitted.Opera.Main([]); }");
+
+            using Process process = Process.Start(new ProcessStartInfo("dotnet", "build --nologo")
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            })!;
+
+            string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+            process.WaitForExit();
+
+            process.ExitCode.ShouldBe(0, output);
+        }
+        finally
+        {
+            Directory.Delete(workingDirectory, recursive: true);
+        }
+    }
 
     /// <summary>
     /// The <see cref="ConsoleIO"/> implementation of <see cref="ITopsyTurvyIO"/>, so a real,
