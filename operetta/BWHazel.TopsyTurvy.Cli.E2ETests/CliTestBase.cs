@@ -44,7 +44,7 @@ public abstract class CliTestBase : IDisposable
     /// </remarks>
     protected static string FixtureLibraryPath { get; } = Path.GetFullPath(Path.Combine(
         AppContext.BaseDirectory, "..", "..", "..", "..",
-        "BWHazel.TopsyTurvy.Tests.ExternalLibraryFixture", "bin", "Debug", "net10.0",
+        "BWHazel.TopsyTurvy.Tests.ExternalLibraryFixture", "bin", CliFixture.OutputConfiguration, CliFixture.OutputTargetFramework,
         "BWHazel.TopsyTurvy.Tests.ExternalLibraryFixture.dll"));
 
     /// <summary>

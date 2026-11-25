@@ -70,7 +70,7 @@ The Language Server executable is found in the following order:
 1. `g:topsy_turvy_cli_path`.
     * **Neovim only:** `vim.g.topsy_turvy_cli_path` or `require('topsy_turvy').setup({ cli_path = ... })` also work.
 2. `operetta` on `$PATH`.
-3. The `Debug` build inside this repository (`operetta/BWHazel.TopsyTurvy.Cli/bin/Debug/net10.0/operetta`).
+3. The `Debug` build inside this repository (`operetta/BWHazel.TopsyTurvy.Cli/bin/Debug/net11.0/operetta`).
 
 |Configuration Option|Description|
 |-|-|

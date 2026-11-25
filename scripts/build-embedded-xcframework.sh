@@ -8,7 +8,7 @@ set -euo pipefail
 
 REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EMBEDDED_PROJECT="${REPOSITORY_ROOT}/operetta/BWHazel.TopsyTurvy.Embedded/BWHazel.TopsyTurvy.Embedded.csproj"
-PUBLISH_ROOT="${REPOSITORY_ROOT}/operetta/BWHazel.TopsyTurvy.Embedded/bin/Release/net10.0"
+PUBLISH_ROOT="${REPOSITORY_ROOT}/operetta/BWHazel.TopsyTurvy.Embedded/bin/Release/net11.0"
 SOURCE_HEADERS_DIR="${REPOSITORY_ROOT}/operetta/BWHazel.TopsyTurvy.Embedded/include"
 HEADERS_DIR="${REPOSITORY_ROOT}/apps/apple/TopsyTurvy/Frameworks/include"
 OUTPUT_DIR="${REPOSITORY_ROOT}/apps/apple/TopsyTurvy/Frameworks"

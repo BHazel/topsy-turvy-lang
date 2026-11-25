@@ -7,6 +7,7 @@
 
 @inject ISnackbar Snackbar
 @inject IJSRuntime JSRuntime
+@inject ILogger<VisualEditor> Logger
 
 @namespace BWHazel.TopsyTurvy.WebEditor.Components.VisualEditor
 
@@ -417,7 +418,17 @@ else
         // Do not intercept Delete/Backspace while the user is typing in an input or textarea.
         if (e.Key is "Delete" or "Backspace")
         {
-            string tag = await this.JSRuntime.InvokeAsync<string>("eval", "document.activeElement?.tagName?.toLowerCase() ?? ''");
+            string tag;
+            try
+            {
+                tag = await this.JSRuntime.InvokeAsync<string>("eval", "document.activeElement?.tagName?.toLowerCase() ?? ''");
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogWarning(exception, "The focused element could not be checked; nothing was deleted.");
+                return;
+            }
+
             if (tag is "input" or "textarea" or "select")
             {
                 return;

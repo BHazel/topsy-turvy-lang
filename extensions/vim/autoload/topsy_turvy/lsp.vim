@@ -28,7 +28,7 @@ function! topsy_turvy#lsp#cli_path() abort
 
   let l:binary = has('win32') ? 'operetta.exe' : 'operetta'
   let l:dev_build = simplify(join([s:plugin_root, '..', '..', 'operetta',
-        \ 'BWHazel.TopsyTurvy.Cli', 'bin', 'Debug', 'net10.0', l:binary], '/'))
+        \ 'BWHazel.TopsyTurvy.Cli', 'bin', 'Debug', 'net11.0', l:binary], '/'))
   return executable(l:dev_build) ? l:dev_build : ''
 endfunction
 

@@ -18,6 +18,21 @@ public sealed class CliFixture : IAsyncLifetime
     public string BinaryPath { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets the target framework folder name of the running test assembly.
+    /// </summary>
+    /// <remarks>
+    /// Read from the test build output directory so sibling project outputs resolve without a hard-coded framework.
+    /// </remarks>
+    public static string OutputTargetFramework { get; } =
+        Path.GetFileName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+
+    /// <summary>
+    /// Gets the build configuration folder name of the running test assembly.
+    /// </summary>
+    public static string OutputConfiguration { get; } =
+        Path.GetFileName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory))) ?? "Debug";
+
+    /// <summary>
     /// Gets the root temporary directory for this test run.
     /// </summary>
     public string RootDirectory { get; private set; } = string.Empty;
@@ -31,7 +46,7 @@ public sealed class CliFixture : IAsyncLifetime
         
         this.BinaryPath = Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory, "..", "..", "..", "..",
-            "BWHazel.TopsyTurvy.Cli", "bin", "Debug", "net10.0", binaryName));
+            "BWHazel.TopsyTurvy.Cli", "bin", OutputConfiguration, OutputTargetFramework, binaryName));
 
         if (!File.Exists(this.BinaryPath))
         {

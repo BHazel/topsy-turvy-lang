@@ -4,6 +4,8 @@
 
 @inject IJSRuntime JSRuntime
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<Editor> Logger
 
 <div class="editor-root">
     <MudPaper Elevation="1" Square="true" Class="flex-shrink-0">
@@ -209,16 +211,24 @@
         if (firstRender)
         {
             this.dotNetRef = DotNetObjectReference.Create(this);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.applyLanguageToEditor", "topsy-turvy-editor");
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerHoverProvider", this.dotNetRef);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSymbolCompletionProvider", this.dotNetRef);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerDefinitionProvider", this.dotNetRef);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSignatureHelpProvider", this.dotNetRef);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSemanticTokensProvider");
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.enableSemanticHighlighting", "topsy-turvy-editor");
-            await this.JSRuntime.InvokeVoidAsync("monaco.editor.setTheme", this.IsDarkMode ? "topsy-turvy-dark" : "topsy-turvy-light");
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setupTerminalFit");
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.initPaneDrag");
+            try
+            {
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.applyLanguageToEditor", "topsy-turvy-editor");
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerHoverProvider", this.dotNetRef);
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSymbolCompletionProvider", this.dotNetRef);
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerDefinitionProvider", this.dotNetRef);
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSignatureHelpProvider", this.dotNetRef);
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.registerSemanticTokensProvider");
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.enableSemanticHighlighting", "topsy-turvy-editor");
+                await this.JSRuntime.InvokeVoidAsync("monaco.editor.setTheme", this.IsDarkMode ? "topsy-turvy-dark" : "topsy-turvy-light");
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setupTerminalFit");
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.initPaneDrag");
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogError(exception, "Editor set-up in JavaScript failed; some editor features may be unavailable.");
+            }
+
             await this.RestorePreferencesAsync();
 
             this.editorReady = true;
@@ -232,7 +242,17 @@
     /// <returns>A task that represents the asynchronous operation.</returns>
     private async Task RestorePreferencesAsync()
     {
-        EditorPreferences? savedPreferences = await this.JSRuntime.InvokeAsync<EditorPreferences>("topsyTurvy.loadPreferences");
+        EditorPreferences? savedPreferences;
+        try
+        {
+            savedPreferences = await this.JSRuntime.InvokeAsync<EditorPreferences>("topsyTurvy.loadPreferences");
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogWarning(exception, "Saved editor preferences could not be loaded; starting with defaults.");
+            return;
+        }
+
         if (savedPreferences is null)
         {
             return;
@@ -288,8 +308,16 @@
         if (this.editorReady && this.IsDarkMode != this.previousIsDarkMode)
         {
             previousIsDarkMode = this.IsDarkMode;
-            await this.JSRuntime.InvokeVoidAsync("monaco.editor.setTheme", this.IsDarkMode ? "topsy-turvy-dark" : "topsy-turvy-light");
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setTerminalTheme", this.IsDarkMode);
+            try
+            {
+                await this.JSRuntime.InvokeVoidAsync("monaco.editor.setTheme", this.IsDarkMode ? "topsy-turvy-dark" : "topsy-turvy-light");
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setTerminalTheme", this.IsDarkMode);
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogWarning(exception, "The editor or terminal theme could not be changed.");
+            }
+
             await this.SavePreferencesAsync();
         }
     }
@@ -407,7 +435,17 @@
     /// </summary>
     private async Task RebuildVisualGraphAsync()
     {
-        string source = await this.JSRuntime.InvokeAsync<string>("blazorMonaco.editor.getValue", "topsy-turvy-editor", false, null);
+        string source;
+        try
+        {
+            source = await this.JSRuntime.InvokeAsync<string>("blazorMonaco.editor.getValue", "topsy-turvy-editor", false, null);
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogError(exception, "The editor content could not be read; the visual diagram was not rebuilt.");
+            return;
+        }
+
         if (source == this.lastBuiltVisualSource && this.visualDiagram is not null)
         {
             return;
@@ -473,7 +511,6 @@
         catch
         {
             this.visualGraphHasErrors = true;
-            this.StateHasChanged();
             return;
         }
 
@@ -483,7 +520,6 @@
         if (!parseResult.Success)
         {
             this.visualGraphHasErrors = true;
-            this.StateHasChanged();
             return;
         }
 
@@ -491,7 +527,16 @@
         this.lastBuiltVisualSource = source;
         this.visualSymbols = [.. VisualSymbolScanner.Scan(this.visualDiagram), .. this.GetImportedFunctionSymbols(this.visualDiagram)];
 
-        await this.JSRuntime.InvokeVoidAsync("blazorMonaco.editor.setValue", "topsy-turvy-editor", source);
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("blazorMonaco.editor.setValue", "topsy-turvy-editor", source);
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogError(exception, "Source generated from the visual diagram could not be written to the editor.");
+            return;
+        }
+
         await this.UpdateDiagnosticsAsync(source);
         await this.SavePreferencesAsync();
     }
@@ -570,7 +615,14 @@
 
             string[] lines = source.Split('\n');
             IReadOnlyList<int> tokenData = this.ComputeSemanticTokenData(symbolTable, lines);
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setSemanticTokens", tokenData);
+            try
+            {
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setSemanticTokens", tokenData);
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogWarning(exception, "Semantic highlighting could not be updated.");
+            }
 
             deprecatedWarningMarkers = symbolTable.AllSymbols()
                 .Where(symbol => symbol.Documentation?.IsDeprecated == true && !symbol.Name.Contains(' '))
@@ -639,7 +691,14 @@
 
         IEnumerable<object> markers = parseMarkers.Concat(typeMarkers).Concat(deprecatedWarningMarkers).Concat(shadowedFunctionWarningMarkers);
 
-        await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setModelMarkers", "topsy-turvy-editor", markers);
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.setModelMarkers", "topsy-turvy-editor", markers);
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogWarning(exception, "Diagnostic markers could not be shown in the editor.");
+        }
     }
 
     /// <summary>
@@ -976,9 +1035,9 @@
         {
             await this.RunProgramCoreAsync();
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            await this.JSRuntime.InvokeVoidAsync("console.error", "RunError: " + ex.GetType().Name + ": " + ex.Message);
+            this.Logger.LogError(exception, "Running the programme failed.");
         }
         finally
         {
@@ -1078,7 +1137,6 @@
             this.files.Add(newFile);
             this.activeFileName = newFile.Name;
             await this.monacoEditor!.SetValue(string.Empty);
-            this.StateHasChanged();
         }
     }
 
@@ -1100,7 +1158,6 @@
                 await this.OpenSingleFileAsync(browserFile.Name, content);
             }
 
-            this.StateHasChanged();
         }
     }
 
@@ -1164,7 +1221,15 @@
         }
 
         string streamBase64 = Convert.ToBase64String(memoryStream.ToArray());
-        await this.JSRuntime.InvokeVoidAsync("topsyTurvy.downloadZip", "programme.zip", streamBase64);
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.downloadZip", "programme.zip", streamBase64);
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogError(exception, "The programme archive could not be downloaded.");
+            this.Snackbar.Add("The programme could not be downloaded.", Severity.Error);
+        }
     }
 
     /// <summary>
@@ -1195,7 +1260,15 @@
     {
         if (!string.IsNullOrWhiteSpace(this.lastRunOutput))
         {
-            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.downloadText", "output.txt", this.lastRunOutput);
+            try
+            {
+                await this.JSRuntime.InvokeVoidAsync("topsyTurvy.downloadText", "output.txt", this.lastRunOutput);
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogError(exception, "The terminal output could not be downloaded.");
+                this.Snackbar.Add("The terminal output could not be downloaded.", Severity.Error);
+            }
         }
     }
 
@@ -1222,7 +1295,6 @@
 
             this.files.Add(new(newName));
             await this.SwitchFileAsync(newName);
-            this.StateHasChanged();
         }
     }
 
@@ -1379,8 +1451,16 @@
         VirtualFile? activeFile = this.files.Find(file => file.Name == this.activeFileName);
         if (activeFile is not null)
         {
-            activeFile.Content = await this.JSRuntime.InvokeAsync<string>(
-                "blazorMonaco.editor.getValue", "topsy-turvy-editor", false, null);
+            try
+            {
+                activeFile.Content = await this.JSRuntime.InvokeAsync<string>(
+                    "blazorMonaco.editor.getValue", "topsy-turvy-editor", false, null    
+                );
+            }
+            catch (JSException exception)
+            {
+                this.Logger.LogError(exception, "The editor content could not be read; the file keeps its previous content.");
+            }
         }
     }
 
@@ -1401,7 +1481,14 @@
             TerminalOutput = this.lastRunOutput,
         };
 
-        await this.JSRuntime.InvokeVoidAsync("topsyTurvy.savePreferences", preferences);
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("topsyTurvy.savePreferences", preferences);
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogWarning(exception, "Editor preferences could not be saved.");
+        }
     }
 
     /// <summary>

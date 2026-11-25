@@ -28,7 +28,7 @@ export function resolveCliPath(
         'BWHazel.TopsyTurvy.Cli',
         'bin',
         'Debug',
-        'net10.0',
+        'net11.0',
         binaryName,
     );
 

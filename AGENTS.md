@@ -127,7 +127,7 @@ Staged changes in the index are the user's own record of what has been reviewed 
 
 ### Technical Stack
 
-* **Runtime:** .NET 10
+* **Runtime:** .NET 11
 * **Root Namespace:** `BWHazel.TopsyTurvy`
 * **Key Libraries:** `Superpower` (Parsing), `System.CommandLine` (CLI), `Spectre.Console` (UX)
 * **Architecture:** LSP-ready. Parser must be decoupled from runtime and provide full source mapping (line/column) and diagnostic collections.

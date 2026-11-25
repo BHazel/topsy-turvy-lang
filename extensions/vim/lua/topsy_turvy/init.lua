@@ -46,7 +46,7 @@ function M.cli_path()
 
   local binary = vim.fn.has('win32') == 1 and 'operetta.exe' or 'operetta'
   local dev_build = vim.fs.normalize(vim.fs.joinpath(
-    plugin_root, '..', '..', 'operetta', 'BWHazel.TopsyTurvy.Cli', 'bin', 'Debug', 'net10.0', binary))
+    plugin_root, '..', '..', 'operetta', 'BWHazel.TopsyTurvy.Cli', 'bin', 'Debug', 'net11.0', binary))
 
   if vim.fn.executable(dev_build) == 1 then
     return dev_build
