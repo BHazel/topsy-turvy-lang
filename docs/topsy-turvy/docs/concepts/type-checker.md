@@ -47,6 +47,8 @@ This pass exists solely to support **forward references** where a call to a func
 
 When the current file declares a namespace with `TOWN`, every signature collected from it is recorded under a namespace-qualified key rather than its bare name.  The same qualification applies when collecting signatures contributed by a `PRAY ADMIT`-imported file: its own namespace, if it declares one, is used, not the importing file.
 
+Imported files are not read by the type checker itself.  It hands the `sourceFileResolver` delegate to `ImportLoader` in the [Parser](./parser.md), which loads and parses every imported file, including those imported by imported files, and returns them with each file placed after its own imports.  The type checker then collects signatures from each returned file in turn, followed by the entry file.  An import that cannot be resolved or parsed is skipped here without a diagnostic, since it surfaces as a proper error when the programme runs.
+
 Once every Topsy Turvy function signature has been collected, a further step records a signature for each function in the `externalFunctions` catalogue that has not already been claimed by a Topsy Turvy function of the same qualified name and parameter types.  This means a Topsy Turvy function always takes priority over a Standard Library or admitted external function of the same signature: the external one is simply skipped.  This shadowing rule is enforced independently by several parts of the toolchain and is described fully on the [Function Binding](./function-binding.md) page.
 
 ### Pass 2: Statement and Expression Type Checking

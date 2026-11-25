@@ -46,7 +46,7 @@ public sealed class UtopIrSourcePipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -96,7 +96,7 @@ public sealed class UtopIrSourcePipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -145,7 +145,7 @@ public sealed class UtopIrSourcePipelineIntegrationTests
             emitResult.IlSource.ShouldContain("conv.i8");
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -197,7 +197,7 @@ public sealed class UtopIrSourcePipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 
@@ -249,7 +249,7 @@ public sealed class UtopIrSourcePipelineIntegrationTests
                 new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
 
             Assembly assembly = Assembly.LoadFrom(outputPath);
-            Type operaType = assembly.GetType("Opera")!;
+            Type operaType = assembly.GetType($"{assemblyName}.Opera")!;
             MethodInfo mainMethod = operaType.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
             int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
 

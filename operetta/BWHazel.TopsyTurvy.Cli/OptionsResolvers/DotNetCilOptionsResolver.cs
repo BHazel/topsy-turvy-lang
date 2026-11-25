@@ -21,6 +21,15 @@ namespace BWHazel.TopsyTurvy.Cli.OptionsResolvers;
 /// 
 /// Ignored for <c>.utopir</c> input, which has no transformation step.
 ///
+/// <c>type</c>: Specifies the kind of assembly built by <c>--target dotnet</c>, which is ignored by <c>--emit dotnet-cil</c>.
+/// * <c>executable</c> or <c>exe</c> (default): An assembly with <c>Opera.Main</c> as its entry point and a <c>runtimeconfig.json</c> configuration file alongside it.
+/// * <c>library</c> or <c>lib</c>: An assembly with no entry point that can be referenced from other .NET projects.
+///
+/// <c>rootNamespace</c>: Specifies the .NET namespace that holds every emitted type, in .NET form such as <c>Mikado.Titipu</c>.
+/// When omitted the assembly name is used, unless the programme declares namespaces usig <c>TOWN</c> statements, in which case the
+/// namespace hierarchy is emitted at the top level. The <c>Opera</c> class, its <c>Main</c> method and the <c>PointerHandle</c> class
+/// always remain in the root namespace, which is the global namespace when no root is given and namespaces are used.
+///
 /// ### Additional Configuration
 /// A <see cref="CilEmitOptions"/> instance is populated directly from the dedicated <c>--output</c> flag,
 /// plus the Standard Library projected into <see cref="CilEmitOptions.ExternalFunctions"/>/
@@ -32,15 +41,59 @@ namespace BWHazel.TopsyTurvy.Cli.OptionsResolvers;
 /// </remarks>
 public sealed class DotNetCilOptionsResolver : IEmitterOptionsResolver<CilTargetOptions>
 {
+    private const string TypeKey = "type";
+    private const string RootNamespaceKey = "rootNamespace";
+
     /// <inheritdoc/>
     public IReadOnlyCollection<string> GetAllowedExtensions() => [FileManager.TopsyTurvyFileExtension, FileManager.UtopirFileExtension];
 
     /// <inheritdoc/>
+    /// <exception cref="ToolchainConfigException">Thrown when <c>type</c> or <c>rootNamespace</c> is given an unsupported value.</exception>
     public CilTargetOptions Apply(CilTargetOptions baseOptions, IReadOnlyDictionary<string, string> config, bool tiptoe)
     {
-        VariableNameFormat format = VariableFormatConfig.Resolve(config, tiptoe, "The .NET CIL emitter/target", baseOptions.Format);
+        VariableNameFormat format = VariableFormatConfig.Resolve(config, tiptoe, "The .NET CIL emitter/target", baseOptions.Format, [TypeKey, RootNamespaceKey]);
+        CilEmitOptions emitOptions = baseOptions.EmitOptions;
+
+        foreach (KeyValuePair<string, string> entry in config)
+        {
+            if (string.Equals(entry.Key, TypeKey, StringComparison.OrdinalIgnoreCase))
+            {
+                CilOutputKind outputKind = entry.Value.ToLowerInvariant() switch
+                {
+                    "executable" or "exe" => CilOutputKind.Executable,
+                    "library" or "lib" => CilOutputKind.Library,
+                    _ => throw new ToolchainConfigException($"Invalid value '{entry.Value}' for --config {TypeKey}. Expected 'executable', 'exe', 'library' or 'lib'.")
+                };
+
+                if (emitOptions.OutputKind == CilOutputKind.IlSourceOnly)
+                {
+                    PanelHelper.ReportUserWarning(tiptoe, $"--config {TypeKey} has no effect with --emit, which only writes IL text.");
+                }
+                else
+                {
+                    emitOptions = emitOptions with
+                    {
+                        OutputKind = outputKind
+                    };
+                }
+            }
+            else if (string.Equals(entry.Key, RootNamespaceKey, StringComparison.OrdinalIgnoreCase))
+            {
+                if (entry.Value.Length > 0 && !CilNaming.IsValidNamespace(entry.Value))
+                {
+                    throw new ToolchainConfigException($"Invalid value '{entry.Value}' for --config {RootNamespaceKey}. Expected a .NET namespace such as 'Mikado.Titipu'.");
+                }
+
+                emitOptions = emitOptions with
+                {
+                    RootNamespace = entry.Value 
+                };
+            }
+        }
+
         return baseOptions with
         {
+            EmitOptions = emitOptions,
             Format = format
         };
     }
@@ -51,20 +104,25 @@ public sealed class DotNetCilOptionsResolver : IEmitterOptionsResolver<CilTarget
         VariableFormatConfig.WarnIfIgnoredForUtopIrInput(filename, options.Format, tiptoe);
 
         ITemporaryVariableNameFormatter formatter = VariableFormatConfig.CreateFormatter(options.Format);
-        UtopIRProgram? program = ToolchainOperations.GetUtopIrProgram(filename, tiptoe, formatter, options.ExternalFunctions);
-        if (program is null)
+        UtopIrCompilation? compilation = ToolchainOperations.GetUtopIrCompilation(filename, tiptoe, formatter, options.ExternalFunctions);
+        if (compilation is null)
         {
             return 1;
         }
 
-        CilEmitOptions emitOptions = options.EmitOptions;
-        CilEmitResult emitResult = new CilEmitter().Emit(program, emitOptions);
+        CilEmitOptions emitOptions = options.EmitOptions with
+        {
+            FunctionClasses = compilation.FunctionClasses
+        };
+
+        CilEmitResult emitResult = new CilEmitter().Emit(compilation.Program, emitOptions);
         switch (emitOptions.OutputKind)
         {
             case CilOutputKind.IlSourceOnly:
                 Console.WriteLine(emitResult.IlSource);
                 break;
             case CilOutputKind.Executable:
+            case CilOutputKind.Library:
                 if (emitResult.HasExternalCalls)
                 {
                     string outputDirectory = Path.GetDirectoryName(emitOptions.OutputPath) ?? string.Empty;
@@ -77,13 +135,13 @@ public sealed class DotNetCilOptionsResolver : IEmitterOptionsResolver<CilTarget
 
                 if (!tiptoe)
                 {
-                    PanelHelper.WriteSuccess(
-                        "Poured!",
-                        $"Run it with [lightgreen_1]dotnet {emitOptions.OutputPath}[/]");
+                    string message = emitOptions.OutputKind == CilOutputKind.Executable
+                        ? $"Run it with [lightgreen_1]dotnet {emitOptions.OutputPath}[/]"
+                        : $"Reference [lightgreen_1]{emitOptions.OutputPath}[/] from your .NET project.";
+
+                    PanelHelper.WriteSuccess("Poured!", message);
                 }
 
-                break;
-            case CilOutputKind.Library:
                 break;
         }
 

@@ -230,6 +230,80 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     }
 
     /// <summary>
+    /// Transforms the given Topsy Turvy programme together with the files it imports into one flattened <see cref="UtopIRProgram"/>.
+    /// </summary>
+    /// <param name="program">The root AST node of the entry file.</param>
+    /// <param name="entryFileName">The name of the entry file without directory or extension.</param>
+    /// <param name="imports">Every file imported by the entry file, directly or through another imported file.</param>
+    /// <returns>The flattened programme and the file each function came from.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when two files declare a function with the same fully-qualified name.</exception>
+    /// <remarks>
+    /// UtopIR has no import instruction, so the functions of each imported file are lowered in that file's
+    /// namespace and placed before the functions of the entry file. Only function definitions are taken from
+    /// an imported file, matching what <c>PRAY ADMIT</c> makes available at run time. Both calls from the entry
+    /// file into an imported file and calls between imported files resolve by the usual namespace rules.
+    /// </remarks>
+    public TransformResult TransformWithImports(ProgramNode program, string entryFileName, IReadOnlyList<ImportedSourceFile> imports)
+    {
+        List<(string FileName, string? Namespace, IReadOnlyList<FunctionDefinitionNode> Functions)> importedFiles =
+        [
+            .. imports.Select(import => (import.Name, FindNamespaceDeclaration(import.Program.Statements), (IReadOnlyList<FunctionDefinitionNode>)[.. import.Program.Statements.OfType<FunctionDefinitionNode>()]))
+        ];
+
+        string? entryNamespace = FindNamespaceDeclaration(program.Statements);
+        (string FileName, string? Namespace, IReadOnlyList<FunctionDefinitionNode> Functions) entryFile =
+            (entryFileName, entryNamespace, [.. program.Statements.OfType<FunctionDefinitionNode>()]);
+
+        Dictionary<string, FunctionDefinitionNode> allSignatures = [];
+        Dictionary<string, string> functionSourceFiles = [];
+        foreach ((string fileName, string? fileNamespace, IReadOnlyList<FunctionDefinitionNode> functions) in importedFiles.Append(entryFile))
+        {
+            foreach (FunctionDefinitionNode function in functions)
+            {
+                string qualifiedName = QualifyName(fileNamespace, function.Name);
+                if (functionSourceFiles.TryGetValue(qualifiedName, out string? existingFile))
+                {
+                    throw new InvalidOperationException($"Function '{qualifiedName}' is declared in both '{existingFile}' and '{fileName}'.");
+                }
+
+                allSignatures[qualifiedName] = function;
+                functionSourceFiles[qualifiedName] = fileName;
+            }
+        }
+
+        this.userFunctionSignatures = allSignatures;
+        List<UtopIRFunctionDefinition> utopIrFunctions = [];
+        foreach ((string _, string? fileNamespace, IReadOnlyList<FunctionDefinitionNode> functions) in importedFiles)
+        {
+            this.currentNamespace = fileNamespace;
+            foreach (FunctionDefinitionNode function in functions)
+            {
+                utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(fileNamespace, function.Name), function.Parameters, function.ReturnType, function.ReturnArrayElementType, function.Body));
+            }
+        }
+
+        this.currentNamespace = entryNamespace;
+        List<Statement> operaStatements = [];
+        foreach (Statement statement in program.Statements)
+        {
+            switch (statement)
+            {
+                case NamespaceDeclarationNode:
+                    break;
+                case FunctionDefinitionNode function:
+                    utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(entryNamespace, function.Name), function.Parameters, function.ReturnType, function.ReturnArrayElementType, function.Body));
+                    break;
+                default:
+                    operaStatements.Add(statement);
+                    break;
+            }
+        }
+
+        utopIrFunctions.Add(this.BuildFunctionBody("Opera", [], LiteralType.Integer, null, operaStatements));
+        return new(new(utopIrFunctions), functionSourceFiles);
+    }
+
+    /// <summary>
     /// Dispatches a single top-level or block-level statement for transformation.
     /// </summary>
     /// <param name="statement">The statement to transform.</param>

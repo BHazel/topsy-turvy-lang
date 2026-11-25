@@ -81,8 +81,10 @@ public static class SorcererCommandBuilder
 
         Option<string[]> configOption = new("--config")
         {
-            Description = "A key:value pair passed to the emitter/target to configure its behaviour, " +
-                "e.g. --config optimise:true.  May be given multiple times."
+            Description = "A key:value pair passed to the emitter/target to configure its behaviour, e.g. --config key:value, and may be given multiple times.\n" +
+                "- varFormat (UtopIR, UtopIR AST, .NET CIL): The naming of temporary variables in UtopIR and .NET CIL (numeric/verbose).\n" +
+                "- type (.NET Target): The type of emitted assembly (executable/exe/library/lib).\n" +
+                "- rootNamespace (.NET CIL): The root namespace for types in the assembly in .NET dot-notation."
         };
 
         configOption.Aliases.Add("-g");
