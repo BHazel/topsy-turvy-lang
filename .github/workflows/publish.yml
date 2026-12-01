@@ -4,7 +4,7 @@ on:
 jobs:
   build-test:
     uses: ./.github/workflows/build-test.yml
-  publish:
+  cli-vscode-extension:
     name: Publish CLI & VS Code Extension (${{ matrix.rid }})
     needs: build-test
     runs-on: ubuntu-latest
@@ -69,6 +69,25 @@ jobs:
         with:
           name: vscode-extension_${{ matrix.rid }}
           path: vscode-extension_${{ matrix.rid }}.tar.gz
+          retention-days: 7
+  vim-plugin:
+    name: Publish Vim Plugin
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Package Vim Plugin
+        run: |
+          mkdir -p staging
+          cp -R extensions/vim staging/topsy-turvy
+          rm -rf staging/topsy-turvy/tests
+          tar -czf vim-plugin.tar.gz -C staging topsy-turvy
+      - name: Upload Vim Plugin Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vim-plugin
+          path: vim-plugin.tar.gz
           retention-days: 7
   docs:
     name: Publish Documentation
