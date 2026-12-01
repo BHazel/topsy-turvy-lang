@@ -15,16 +15,18 @@ jobs:
           dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
-      - name: Install PowerShell
-        run: |
-          dotnet tool update -g powershell
-          echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
+      # - name: Install PowerShell
+      #   run: |
+      #     dotnet tool update -g powershell
+      #     echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
       - name: Build Solution
         run: |
-          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental      
+          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental
       - name: Install Playwright Browsers
+        working-directory: operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/.playwright
         run: |
-          pwsh operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/playwright.ps1 install chromium --with-deps
+          # pwsh operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/playwright.ps1 install chromium --with-deps
+          node/linux-x64/node package/cli.js install chromium --with-deps
       - name: Run Topsy Turvy Toolchain Unit Tests
         run: |
           dotnet test operetta/BWHazel.TopsyTurvy.Tests
