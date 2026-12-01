@@ -132,13 +132,32 @@ jobs:
       - name: Build XCFramework
         run: |
           scripts/build-embedded-xcframework.sh
-      - name: Run Swift Smoke Tests
+      - name: Select iOS Simulator
+        id: simulator
         run: |
-          xcodebuild test \
+          udid="$(scripts/select-ios-simulator.sh)"
+          echo "udid=${udid}" >> "$GITHUB_OUTPUT"
+      - name: Build App and Tests
+        run: |
+          xcodebuild build-for-testing \
+            -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
+            -scheme Theatre \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Run Swift Unit Tests
+        run: |
+          xcodebuild test-without-building \
             -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
             -scheme Theatre \
             -only-testing:TopsyTurvyToolchainTests \
-            -destination 'platform=iOS Simulator,name=iPhone 17'
+            -only-testing:TheatreTests \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Run Swift UI Tests
+        run: |
+          xcodebuild test-without-building \
+            -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
+            -scheme Theatre \
+            -only-testing:TheatreUITests \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
   docs:
     name: Documentation
     runs-on: ubuntu-latest
