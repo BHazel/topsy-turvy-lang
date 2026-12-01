@@ -14,6 +14,9 @@ jobs:
           - rid: win-x64
             vsce_target: win32-x64
             binary: operetta.exe
+          - rid: win-arm64
+            vsce_target: win32-arm64
+            binary: operetta.exe
           - rid: linux-x64
             vsce_target: linux-x64
             binary: operetta
