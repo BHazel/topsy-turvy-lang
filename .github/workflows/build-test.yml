@@ -187,6 +187,10 @@ jobs:
         working-directory: docs/topsy-turvy
         run: |
           npm ci
+      - name: Type Check Documentation
+        working-directory: docs/topsy-turvy
+        run: |
+          npm run typecheck
       - name: Generate API Documentation
         working-directory: docs/topsy-turvy
         run: |
