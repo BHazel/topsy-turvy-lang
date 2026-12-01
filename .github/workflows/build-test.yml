@@ -21,7 +21,7 @@ jobs:
       #     echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
       - name: Build Solution
         run: |
-          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental
+          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental -warnaserror
       - name: Install Playwright Browsers
         working-directory: operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/.playwright
         run: |
