@@ -25,11 +25,8 @@ final class TheatreUITests: XCTestCase {
         
         var formatButton = app.buttons["EditorHostView.formatButton"]
         if !formatButton.exists {
-            // The overflow button's identifier is UIKit-internal and has changed between iOS versions, so match
-            // either the older identifier or the "More" label.
-            let overflowButton = app.buttons
-                .matching(NSPredicate(format: "identifier == 'OverflowBarButtonItem' OR label == 'More'"))
-                .firstMatch
+            // The overflow button belongs to the system, so it can only be found by its "More" label.
+            let overflowButton = app.buttons["More"].firstMatch
             if !overflowButton.waitForExistence(timeout: 3) {
                 XCTFail("expected the Format button or the toolbar overflow button; visible buttons: \(self.describeButtons(app))")
                 return
