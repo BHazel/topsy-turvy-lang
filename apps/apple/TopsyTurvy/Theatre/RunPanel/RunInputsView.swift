@@ -31,6 +31,8 @@ struct RunInputsView: View {
                     ForEach(self.commandLineArguments.indices, id: \.self) { index in
                         TextField("Argument", text: self.$commandLineArguments[index])
                             .focused(self.$focusedField, equals: .argument(index))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
                             .swipeActions {
                                 Button(role: .destructive) {
                                     self.commandLineArguments.remove(at: index)
@@ -52,6 +54,8 @@ struct RunInputsView: View {
                     ForEach(self.stdinLines.indices, id: \.self) { index in
                         TextField("Input Line", text: self.$stdinLines[index])
                             .focused(self.$focusedField, equals: .inputLine(index))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
                             .swipeActions {
                                 Button(role: .destructive) {
                                     self.stdinLines.remove(at: index)
