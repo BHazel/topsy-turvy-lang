@@ -71,6 +71,8 @@ final class TheatreUITests: XCTestCase {
             let addButton = app.buttons[addition.button]
             XCTAssertTrue(addButton.waitForExistence(timeout: 5), "expected the \(addition.button) button")
             addButton.tap()
+            // The first appearance of the keyboard can be slow, and anything typed before it is lost.
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "expected the keyboard to appear")
             app.typeText(addition.text)
 
             let field = app.textFields.matching(NSPredicate(format: "value == %@", addition.text)).firstMatch
@@ -119,8 +121,14 @@ final class TheatreUITests: XCTestCase {
             }
         }
 
-        let createDocumentButton = app.buttons["Create Document"]
-        XCTAssertTrue(createDocumentButton.waitForExistence(timeout: 10), "expected the document browser Create Document button to appear")
+        // The launch scene also leaves a hidden system button with the same name, so tap the one on screen.
+        let createDocumentButtons = app.buttons.matching(identifier: "Create Programme")
+        XCTAssertTrue(createDocumentButtons.firstMatch.waitForExistence(timeout: 10), "expected the document browser Create Programme button to appear")
+        guard let createDocumentButton = createDocumentButtons.allElementsBoundByIndex.first(where: \.isHittable) else {
+            XCTFail("expected a Create Programme button that can be tapped")
+            return app
+        }
+        
         createDocumentButton.tap()
 
         XCTAssertTrue(

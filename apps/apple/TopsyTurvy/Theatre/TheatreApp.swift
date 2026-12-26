@@ -8,6 +8,12 @@ import SwiftUI
 struct TheatreApp: App {
     /// The main app scene.
     var body: some Scene {
+        DocumentGroupLaunchScene("Theatre") {
+            NewDocumentButton("Create Programme")
+        } background: {
+            Color(.launchBackground)
+        }
+        
         DocumentGroup(newDocument: TheatreDocument()) { configuration in
             SingleFileEditorHostView(text: configuration.$document.text, documentURL: configuration.fileURL)
         }
