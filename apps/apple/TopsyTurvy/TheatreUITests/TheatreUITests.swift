@@ -48,6 +48,36 @@ final class TheatreUITests: XCTestCase {
         wait(for: [formatted], timeout: 5)
     }
 
+    /// Tests that each Add button in the Arguments and Input sheet focuses the field it adds.
+    func testAddingAnArgumentOrInputLineFocusesTheNewField() {
+        let app = self.launchIntoDocument()
+
+        var inputsButton = app.buttons["Arguments & Input"]
+        if !inputsButton.exists {
+            app.buttons["More"].firstMatch.tap()
+            inputsButton = app.buttons["Arguments & Input"]
+        }
+
+        XCTAssertTrue(inputsButton.waitForExistence(timeout: 3), "expected the Arguments & Input button")
+        inputsButton.tap()
+
+        let additions = [
+            (button: "Add Command-Line Argument", text: "first"),
+            (button: "Add Command-Line Argument", text: "second"),
+            (button: "Add Standard Input Line", text: "third")
+        ]
+
+        for addition in additions {
+            let addButton = app.buttons[addition.button]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 5), "expected the \(addition.button) button")
+            addButton.tap()
+            app.typeText(addition.text)
+
+            let field = app.textFields.matching(NSPredicate(format: "value == %@", addition.text)).firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 3), "expected a new field containing \(addition.text)")
+        }
+    }
+
     /// Tests that Stop halts an infinite loop and that the Perform button re-enables.
     func testStopHaltsInfiniteLoop() {
         let app = self.launchIntoDocument()
