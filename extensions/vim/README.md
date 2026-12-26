@@ -59,7 +59,7 @@ ln -s /path/to/topsy-turvy-lang/extensions/vim ~/.local/share/nvim/site/pack/top
 
 ## Usage
 
-Simply open any `.topsy` or file.  The filetype is set, syntax highlighting and indentation apply.  For `.tospy` files only, the Language Server starts when Vim or Neovim has finished loading.
+Simply open any `.topsy` or `.utopir` file.  The filetype is set, syntax highlighting and indentation apply.  For `.topsy` files only, the Language Server starts when Vim or Neovim has finished loading.
 
 The plugin adds no commands or key mappings of its own.  Language Server features use your editor's LSP commands, such as `:LspHover` in `vim-lsp` or `vim.lsp.buf.hover()` in Neovim.  Colours are applied from your colourscheme.  The plugin links its token types to standard highlight groups which can be overridden as required.
 
@@ -70,7 +70,7 @@ The Language Server executable is found in the following order:
 1. `g:topsy_turvy_cli_path`.
     * **Neovim only:** `vim.g.topsy_turvy_cli_path` or `require('topsy_turvy').setup({ cli_path = ... })` also work.
 2. `operetta` on `$PATH`.
-3. The `Debug` build inside this repository (`operetta/BWHazel.TopsyTurvy.Cli/bin/Debug/net10.0/operetta`).
+3. The `Debug` build inside this repository (`operetta/BWHazel.TopsyTurvy.Cli/bin/Debug/net11.0/operetta`).
 
 |Configuration Option|Description|
 |-|-|

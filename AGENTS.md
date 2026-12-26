@@ -127,7 +127,7 @@ Staged changes in the index are the user's own record of what has been reviewed 
 
 ### Technical Stack
 
-* **Runtime:** .NET 10
+* **Runtime:** .NET 11
 * **Root Namespace:** `BWHazel.TopsyTurvy`
 * **Key Libraries:** `Superpower` (Parsing), `System.CommandLine` (CLI), `Spectre.Console` (UX)
 * **Architecture:** LSP-ready. Parser must be decoupled from runtime and provide full source mapping (line/column) and diagnostic collections.
@@ -225,7 +225,7 @@ Use the `/implement-topsy-turvy-language-feature` skill as it is the single sour
 
 The skill also covers the visual editor layer (`VisualGraphBuilder`). Every new or renamed AST node type that produces a statement or expression needs a corresponding `Create*` or expression branch in `VisualGraphBuilder.cs`: consult the node-mapping table in the skill for the full list.
 
-`apps/apple/TopsyTurvy/Theatre/Editor/TopsyKeywords.swift` joins the REPL/Monaco/TextMate keyword-highlighting group as of Phase 2: it mirrors `KeywordData.Keywords` on the Swift side (word-by-word, since `CodeEditorView`'s reserved-identifier matching cannot anchor a trailing word-boundary against a keyword's own punctuation) to build `TopsyLanguageConfiguration`'s `reservedIdentifiers`. Update it alongside every other keyword-list sync point whenever `KeywordData.Keywords` changes.
+`apps/apple/TopsyTurvy/Theatre/Editor/TopsyTurvyKeywords.swift` joins the REPL/Monaco/TextMate keyword-highlighting group as of Phase 2: it mirrors `KeywordData.Keywords` on the Swift side (word-by-word, since `CodeEditorView`'s reserved-identifier matching cannot anchor a trailing word-boundary against a keyword's own punctuation) to build `TopsyLanguageConfiguration`'s `reservedIdentifiers`. Update it alongside every other keyword-list sync point whenever `KeywordData.Keywords` changes.
 
 `extensions/vim/syntax/topsy.vim` (and `extensions/vim/syntax/utopir.vim` for UtopIR) is a hand-ported Vim regex copy of the TextMate grammars and also joins the keyword-highlighting group. Update it whenever `topsy-turvy.tmLanguage.json` or `utopir.tmLanguage.json` changes, and `extensions/vim/indent/topsy.vim` whenever the `SourceFormatter` depth keyword lists change. Run `vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim` from the repository root to check it.
 

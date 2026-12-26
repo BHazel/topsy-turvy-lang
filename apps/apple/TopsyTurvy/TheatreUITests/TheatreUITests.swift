@@ -25,13 +25,22 @@ final class TheatreUITests: XCTestCase {
         
         var formatButton = app.buttons["EditorHostView.formatButton"]
         if !formatButton.exists {
-            app.buttons["OverflowBarButtonItem"].tap()
+            // The overflow button's identifier is UIKit-internal and has changed between iOS versions, so match
+            // either the older identifier or the "More" label.
+            let overflowButton = app.buttons
+                .matching(NSPredicate(format: "identifier == 'OverflowBarButtonItem' OR label == 'More'"))
+                .firstMatch
+            if !overflowButton.waitForExistence(timeout: 3) {
+                XCTFail("expected the Format button or the toolbar overflow button; visible buttons: \(self.describeButtons(app))")
+                return
+            }
+
+            overflowButton.tap()
             formatButton = app.buttons["Format"]
         }
-        
+
         if !formatButton.waitForExistence(timeout: 3) {
-            let visibleButtons = app.buttons.allElementsBoundByIndex.map { "\($0.label) [\($0.identifier)]" }
-            XCTFail("expected the Format button to exist directly or in the overflow menu; visible buttons: \(visibleButtons)")
+            XCTFail("expected the Format button to exist directly or in the overflow menu; visible buttons: \(self.describeButtons(app))")
             return
         }
         
@@ -111,6 +120,16 @@ final class TheatreUITests: XCTestCase {
 
         XCTAssertTrue(self.hasKeyboardFocus(editor), "expected the code editor to gain keyboard focus after tapping")
         editor.typeText(text)
+    }
+
+    /// Describes every button currently in the app's accessibility hierarchy for test failure messages.
+    ///
+    /// - Parameters:
+    ///   - app: The app proxy for testing.
+    ///
+    /// - Returns: Each button as `label [identifier]`.
+    private func describeButtons(_ app: XCUIApplication) -> [String] {
+        app.buttons.allElementsBoundByIndex.map { "\($0.label) [\($0.identifier)]" }
     }
 
     /// Gets whether an element currently has keyboard focus.

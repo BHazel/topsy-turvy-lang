@@ -1253,7 +1253,7 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
             File.WriteAllText(Path.Combine(workingDirectory, "Consumer.csproj"), """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net10.0</TargetFramework>
+                    <TargetFramework>net11.0</TargetFramework>
                     <OutputType>Library</OutputType>
                   </PropertyGroup>
                   <ItemGroup>

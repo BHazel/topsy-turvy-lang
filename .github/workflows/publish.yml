@@ -4,7 +4,7 @@ on:
 jobs:
   build-test:
     uses: ./.github/workflows/build-test.yml
-  publish:
+  cli-vscode-extension:
     name: Publish CLI & VS Code Extension (${{ matrix.rid }})
     needs: build-test
     runs-on: ubuntu-latest
@@ -13,6 +13,9 @@ jobs:
         include:
           - rid: win-x64
             vsce_target: win32-x64
+            binary: operetta.exe
+          - rid: win-arm64
+            vsce_target: win32-arm64
             binary: operetta.exe
           - rid: linux-x64
             vsce_target: linux-x64
@@ -32,7 +35,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
       - name: Setup Node.js
@@ -70,6 +73,25 @@ jobs:
           name: vscode-extension_${{ matrix.rid }}
           path: vscode-extension_${{ matrix.rid }}.tar.gz
           retention-days: 7
+  vim-plugin:
+    name: Publish Vim Plugin
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Package Vim Plugin
+        run: |
+          mkdir -p staging
+          cp -R extensions/vim staging/topsy-turvy
+          rm -rf staging/topsy-turvy/tests
+          tar -czf vim-plugin.tar.gz -C staging topsy-turvy
+      - name: Upload Vim Plugin Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: vim-plugin
+          path: vim-plugin.tar.gz
+          retention-days: 7
   docs:
     name: Publish Documentation
     needs: build-test
@@ -80,7 +102,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
       - name: Build Solution

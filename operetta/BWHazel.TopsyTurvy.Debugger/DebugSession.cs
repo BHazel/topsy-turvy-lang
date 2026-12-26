@@ -373,6 +373,10 @@ public sealed class DebugSession(Func<string, string?>? sourceFileResolver = nul
     /// an already-blocked interpreter thread to resume under it.
     /// </summary>
     /// <param name="prepare">Sets the desired step mode on the debugger execution observer before resuming.</param>
+    /// <remarks>
+    /// The interpreter runs on a dedicated thread rather than a thread-pool thread, since it blocks for as long as the
+    /// programme stays paused.
+    /// </remarks>
     private void Resume(Action<DebuggerExecutionObserver> prepare)
     {
         this.EnsurePaused();
@@ -381,7 +385,11 @@ public sealed class DebugSession(Func<string, string?>? sourceFileResolver = nul
 
         if (this.executionTask is null)
         {
-            this.executionTask = Task.Run(this.RunInterpreter);
+            this.executionTask = Task.Factory.StartNew(
+                this.RunInterpreter,
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
         }
         else
         {

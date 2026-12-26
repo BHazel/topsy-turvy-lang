@@ -559,16 +559,18 @@ public sealed class CilEmitter
     /// </summary>
     /// <remarks>
     /// The file is saved with the same name as the assembly with a <c>.runtimeconfig.json</c> extension.
+    /// The target framework moniker and framework version are both taken from the runtime running the emitter.
     /// </remarks>
     /// <param name="outputPath">The path of the emitted PE.</param>
     private void WriteRuntimeConfig(string outputPath)
     {
         string runtimeConfigurationPath = Path.ChangeExtension(outputPath, ".runtimeconfig.json");
         string frameworkVersion = Environment.Version.ToString(3);
+        string targetFrameworkMoniker = $"net{Environment.Version.Major}.{Environment.Version.Minor}";
         string json = $$"""
             {
               "runtimeOptions": {
-                "tfm": "net10.0",
+                "tfm": "{{targetFrameworkMoniker}}",
                 "framework": {
                   "name": "Microsoft.NETCore.App",
                   "version": "{{frameworkVersion}}"
