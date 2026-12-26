@@ -187,12 +187,14 @@ array in the same shape and order as `KeywordData.Keywords`; add new keyword/des
 
 Unlike the Monaco/TextMate mirrors, this one only drives the editor's own syntax highlighting (`CodeEditorView`'s
 `reservedIdentifiers`, derived from `TopsyTurvyKeywords.reservedWords`) — it has no bearing on completions, which
-the Apple app gets by calling the native `topsyturvy_complete` export directly (so completions never drift here,
+the Apple app gets by calling the native `topsyturvy_tc_complete` export directly (so completions never drift here,
 only highlighting can).
 
-There are no automated tests for this file. After editing, build the `Theatre` scheme
-(`xcodebuild build -scheme Theatre -destination 'platform=iOS Simulator,name=iPhone 17'`) and, if you have a
-simulator/device available, open a `.topsy` file containing the new keyword to confirm it highlights correctly.
+After editing, run `TopsyTurvyKeywordsTests`, which fails if this list and the toolchain's keywords differ
+(`xcodebuild test -scheme Theatre -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TheatreTests/TopsyTurvyKeywordsTests`,
+from `apps/apple/TopsyTurvy`). The test compares keyword text only, not each keyword's description or how the list
+is split into words for highlighting, so if you have a simulator or device available, also open a `.topsy` file
+containing the new keyword to confirm it highlights correctly.
 
 ### 3j. Visual graph builder: `WebEditor/Visual/VisualGraphBuilder.cs`
 
