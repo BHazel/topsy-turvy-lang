@@ -29,6 +29,10 @@ public class WebEditorAppFixture : IAsyncLifetime
     /// <summary>
     /// Starts the Web Editor process and the Playwright browser.
     /// </summary>
+    /// <remarks>
+    /// xUnit does not dispose a fixture whose initialisation fails, so any failure after the process has
+    /// started disposes it here to avoid leaving a server holding the port.
+    /// </remarks>
     public async Task InitializeAsync()
     {
         string projectRootDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
@@ -48,26 +52,37 @@ public class WebEditorAppFixture : IAsyncLifetime
 
         this.appProcess.Start();
 
-        using HttpClient httpClient = new();
-        using CancellationTokenSource cancellationTokenSource = new(TimeSpan.FromSeconds(30));
-        while (!cancellationTokenSource.Token.IsCancellationRequested)
+        try
         {
-            try
+            using HttpClient httpClient = new();
+            using CancellationTokenSource cancellationTokenSource = new(TimeSpan.FromSeconds(30));
+            while (!cancellationTokenSource.Token.IsCancellationRequested)
             {
-                HttpResponseMessage response = await httpClient.GetAsync(BaseUrl, cancellationTokenSource.Token);
-                if (response.IsSuccessStatusCode)
+                try
                 {
-                    break;
+                    HttpResponseMessage response = await httpClient.GetAsync(BaseUrl, cancellationTokenSource.Token);
+                    if (response.IsSuccessStatusCode)
+                    {
+                        break;
+                    }
+                }
+                catch
+                {
+                    await Task.Delay(500, cancellationTokenSource.Token);
                 }
             }
-            catch
-            {
-                await Task.Delay(500, cancellationTokenSource.Token);
-            }
-        }
 
-        this.playwright = await Playwright.CreateAsync();
-        this.Browser = await this.playwright.Chromium.LaunchAsync(new() { Headless = true });
+            this.playwright = await Playwright.CreateAsync();
+            this.Browser = await this.playwright.Chromium.LaunchAsync(new()
+            {
+                Headless = true
+            });
+        }
+        catch
+        {
+            await this.DisposeAsync();
+            throw;
+        }
     }
 
     /// <summary>
@@ -75,7 +90,11 @@ public class WebEditorAppFixture : IAsyncLifetime
     /// </summary>
     public async Task DisposeAsync()
     {
-        await this.Browser.DisposeAsync();
+        if (this.Browser is not null)
+        {
+            await this.Browser.DisposeAsync();
+        }
+
         this.playwright?.Dispose();
 
         if (this.appProcess is not null && !this.appProcess.HasExited)
