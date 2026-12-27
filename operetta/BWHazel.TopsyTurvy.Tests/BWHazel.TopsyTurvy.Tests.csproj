@@ -40,6 +40,7 @@
     <ProjectReference Include="..\BWHazel.TopsyTurvy.StandardLibrary\BWHazel.TopsyTurvy.StandardLibrary.csproj" />
     <ProjectReference Include="..\BWHazel.TopsyTurvy.Tests.ExternalLibraryFixture\BWHazel.TopsyTurvy.Tests.ExternalLibraryFixture.csproj" />
     <ProjectReference Include="..\BWHazel.TopsyTurvy.TypeChecker\BWHazel.TopsyTurvy.TypeChecker.csproj" />
+    <ProjectReference Include="..\BWHazel.TopsyTurvy.TypeSystem\BWHazel.TopsyTurvy.TypeSystem.csproj" />
   </ItemGroup>
 
 </Project>
