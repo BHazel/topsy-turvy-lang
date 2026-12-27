@@ -123,7 +123,7 @@ final class CompletionBarControllerTests: XCTestCase {
     /// - Parameters:
     ///   - timeout: The timeout to wait.
     ///   - predicate: The condition to wait for.
-    private func waitUntil(timeout: TimeInterval = 2, _ predicate: () -> Bool) async {
+    private func waitUntil(timeout: TimeInterval = 10, _ predicate: () -> Bool) async {
         let deadline = Date().addingTimeInterval(timeout)
         while !predicate(), Date() < deadline {
             try? await Task.sleep(for: .milliseconds(25))

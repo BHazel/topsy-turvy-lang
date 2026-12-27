@@ -113,7 +113,7 @@ jobs:
           vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim
   apple-app:
     name: Apple Platforms App
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
@@ -137,6 +137,9 @@ jobs:
         run: |
           udid="$(scripts/select-ios-simulator.sh)"
           echo "udid=${udid}" >> "$GITHUB_OUTPUT"
+      - name: Boot iOS Simulator
+        run: |
+          xcrun simctl bootstatus '${{ steps.simulator.outputs.udid }}' -b
       - name: Build App and Tests
         run: |
           xcodebuild build-for-testing \
@@ -150,6 +153,7 @@ jobs:
             -scheme Theatre \
             -only-testing:TopsyTurvyToolchainTests \
             -only-testing:TheatreTests \
+            -resultBundlePath "${RUNNER_TEMP}/test-results/unit.xcresult" \
             -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
       - name: Run Swift UI Tests
         run: |
@@ -157,7 +161,16 @@ jobs:
             -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
             -scheme Theatre \
             -only-testing:TheatreUITests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "${RUNNER_TEMP}/test-results/ui.xcresult" \
             -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Upload Swift Test Results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: swift-test-results
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
   docs:
     name: Documentation
     runs-on: ubuntu-latest

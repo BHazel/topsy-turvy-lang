@@ -279,6 +279,15 @@ The v2 native export contract is frozen — any change to its shape must update 
 
 `PhraseContext.cs` in this project deliberately duplicates `CompletionHandler.GetPhraseContext` in `BWHazel.TopsyTurvy.LanguageServer` (the Embedded project cannot reference the OmniSharp-dependent LanguageServer project) — if the phrase-parsing rule ever changes, update both.
 
+### App Store Metadata (`apps/apple/TopsyTurvy/Theatre/`)
+
+| Change | What to Update |
+|---|---|
+| The app, or the embedded .NET library (including through a .NET or package upgrade), starts using another [required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). | `PrivacyInfo.xcprivacy`: add the category and reason code. `nm -u` on the built library lists the system functions it imports. |
+| The app gains encryption of its own, or collects or tracks data. | `ITSAppUsesNonExemptEncryption` in `Info.plist` for encryption; the data and tracking keys in `PrivacyInfo.xcprivacy` for data, and the App Privacy answers in App Store Connect. |
+| A native library is added to the app, or the packaging in `scripts/build-embedded-xcframework.sh` changes. | Embed it as a `.framework`, never a loose `.dylib` (rejected as `ITMS-90426`), with a `MinimumOSVersion` that matches its binary and its dSYM included in the XCFramework. |
+| A build is to be uploaded to App Store Connect. | Raise `CURRENT_PROJECT_VERSION`: each upload of a version needs a higher build number. After uploading, check the processing email or Build Uploads in TestFlight: validation in Xcode does not catch everything. |
+
 ### XML Documentation
 
 All `public`, `internal` and `private` types and members require XML documentation comments.  Whenever a class or method is added or its behaviour changes its XML documentation must be updated in the same commit.  Stale XML comments are actively harmful as they are the source of truth for the generated API reference and for IntelliSense tooltips.

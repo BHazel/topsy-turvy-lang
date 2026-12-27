@@ -167,7 +167,7 @@ uint8_t *topsyturvy_tc_last_error(topsyturvy_session session);
 
 /**
  * @brief Releases a buffer previously returned by any export in this toolchain, or by a Standard Library
- * export declared in `topsyturvy/std/*.h`.
+ * export declared in a header file.
  * @param pointer The buffer to release.
  */
 void topsyturvy_tc_free(uint8_t *pointer);

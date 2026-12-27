@@ -1,11 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "2660"
+   LastUpgradeVersion = "2730"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
       buildImplicitDependencies = "YES"
       buildArchitectures = "Automatic">
+      <PreActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Build Topsy Turvy Toolchain XCFramework"
+               scriptText = "# Builds the Topsy Turvy Toolchain XCFramework before Xcode plans the build, so that the app always links the current one.&#10;# The script does nothing when it is up to date, and a failure here stops the build.&#10;/usr/bin/env -i HOME=&quot;${HOME}&quot; PATH=&quot;/usr/bin:/bin:/usr/sbin:/sbin&quot; DEVELOPER_DIR=&quot;${DEVELOPER_DIR}&quot; DOTNET_ROOT=&quot;${DOTNET_ROOT:-}&quot; \&#10;    &quot;${SRCROOT}/../../../scripts/build-embedded-xcframework.sh&quot; 2&gt;&amp;1&#10;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "5E2543D02FF7A0B3009F3A51"
+                     BuildableName = "Theatre.app"
+                     BlueprintName = "Theatre"
+                     ReferencedContainer = "container:TopsyTurvy.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PreActions>
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"

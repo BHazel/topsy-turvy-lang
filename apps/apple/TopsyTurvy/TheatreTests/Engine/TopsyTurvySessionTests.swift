@@ -139,6 +139,55 @@ final class TopsyTurvySessionTests: XCTestCase {
         XCTAssertTrue(capture.lines.contains("Hello, Theatre!"))
     }
 
+    /// Tests that `execute` runs a programme with array and pointer parameters.
+    func testExecuteRunsProgrammeWithArrayAndPointerParameters() async {
+        let session = TopsyTurvySession()
+        let capture = TestOutputCapture()
+        await session.setOutputHandler(capture.append)
+        await session.open()
+        addTeardownBlock {
+            await session.close()
+        }
+
+        let source = """
+        HARK! "Arrays and Pointers"
+
+        PRINCIPALS
+        THE CURTAIN RISES.
+
+        IT IS MY DUTY TO PERFORM exchange UNDER THE TERMS OF left AS A GALLERY PICTURE OF PEER AND right AS A GALLERY PICTURE OF PEER
+          PRAY WELCOME held AS A PEER BEING VIEW FROM left
+          VIEW FROM left IS APPOINTED VIEW FROM right
+          VIEW FROM right IS APPOINTED held
+        MY DUTY IS DISCHARGED.
+
+        IT IS MY DUTY TO PERFORM total UNDER THE TERMS OF scores AS A LITTLE LIST OF PEER TO FIND PEER
+          PRAY WELCOME sum AS A PEER BEING 0
+          PRAY WELCOME position AS A PEER BEING 1
+          BY A LEGAL FICTION ASCENDING position UNTIL ALIKE position AND SUM OF RECKONING OF scores AND 1
+            sum IS APPOINTED SUM OF sum AND VICTIM position ON scores
+          THE TERM EXPIRES.
+          AND SO I FIND sum
+        MY DUTY IS DISCHARGED.
+
+        PRAY WELCOME Alpha AS A PEER BEING 1
+        PRAY WELCOME Beta AS A PEER BEING 2
+        SUMMON exchange WITH GALLERY PICTURE TO Alpha AND GALLERY PICTURE TO Beta IF YOU PLEASE.
+        BEHOLD Alpha
+        BEHOLD Beta
+
+        PRAY WELCOME Scores AS A LITTLE LIST OF PEER BEING 10 AND 20 AND 30 IF YOU PLEASE.
+        BEHOLD SUMMON total WITH Scores IF YOU PLEASE.
+
+        FINALE.
+        """
+
+        let status = await session.execute(source: source)
+
+        XCTAssertEqual(status, 0)
+        XCTAssertEqual(capture.lines, ["2", "1", "60"])
+    }
+
     /// Tests that `format` normalises keyword casing to the canonical uppercase form.
     func testFormatNormalisesKeywordCasing() async {
         let session = TopsyTurvySession()
