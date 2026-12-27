@@ -1,4 +1,4 @@
-module TopsyTurvyToolchain {
+framework module TopsyTurvyToolchain {
     header "topsyturvy.h"
     export *
 }
