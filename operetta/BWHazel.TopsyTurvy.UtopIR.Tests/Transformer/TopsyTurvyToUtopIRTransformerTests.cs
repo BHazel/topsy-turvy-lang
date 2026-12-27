@@ -2531,6 +2531,50 @@ public class TopsyTurvyToUtopIRTransformerTests
     }
 
     /// <summary>
+    /// Tests that a user-defined function with a pointer-typed parameter throws <see cref="NotSupportedException"/>,
+    /// since UtopIR has no syntax yet for a pointer-typed <c>term</c>.
+    /// </summary>
+    [Fact]
+    public void Transform_FunctionWithPointerParameter_ThrowsNotSupportedException()
+    {
+        ProgramNode program = Programme(
+            new FunctionDefinitionNode()
+            {
+                Name = "increment",
+                NameSpan = PlaceholderSpan,
+                Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.Integer)],
+                Body = [],
+                Span = PlaceholderSpan
+            });
+
+        Should.Throw<NotSupportedException>(() => this.transformer.Transform(program))
+            .Message.ShouldContain("pointer");
+    }
+
+    /// <summary>
+    /// Tests that a user-defined function with a pointer return type throws <see cref="NotSupportedException"/>,
+    /// since UtopIR has no syntax yet for a pointer-typed <c>finds</c>.
+    /// </summary>
+    [Fact]
+    public void Transform_FunctionWithPointerReturnType_ThrowsNotSupportedException()
+    {
+        ProgramNode program = Programme(
+            new FunctionDefinitionNode()
+            {
+                Name = "locate",
+                NameSpan = PlaceholderSpan,
+                Parameters = [],
+                ReturnType = LiteralType.Pointer,
+                ReturnPointeeType = LiteralType.Integer,
+                Body = [],
+                Span = PlaceholderSpan
+            });
+
+        Should.Throw<NotSupportedException>(() => this.transformer.Transform(program))
+            .Message.ShouldContain("pointer");
+    }
+
+    /// <summary>
     /// Tests that a <c>SUMMON</c> of a name found in neither the programme own functions nor the
     /// external catalogue throws.
     /// </summary>

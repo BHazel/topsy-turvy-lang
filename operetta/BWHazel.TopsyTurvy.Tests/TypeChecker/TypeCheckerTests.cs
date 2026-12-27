@@ -1099,10 +1099,10 @@ public class TypeCheckerTests
     }
 
     /// <summary>
-    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an error when a pointer is assigned another pointer directly by bare identifier rather than by address-of.
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method succeeds when a pointer is initialised from, or assigned, another pointer of the same pointee type.
     /// </summary>
     [Fact]
-    public void Check_WithPointerAssignedBareIdentifier_ReportsError()
+    public void Check_WithPointerCopiedFromPointerOfSamePointeeType_Succeeds()
     {
         TypeCheckResult result = this.Check("""
             HARK! "Test"
@@ -1111,6 +1111,45 @@ public class TypeCheckerTests
             PRAY WELCOME Number AS A PEER BEING 42
             PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER BEING GALLERY PICTURE TO Number
             PRAY WELCOME OtherPointer AS A GALLERY PICTURE OF PEER BEING NumberPointer
+            OtherPointer IS APPOINTED NumberPointer
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an error when a pointer is assigned another pointer with a different pointee type.
+    /// </summary>
+    [Fact]
+    public void Check_WithPointerCopiedFromPointerOfDifferentPointeeType_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME Ratio AS A FATHOM BEING 1.5
+            PRAY WELCOME RatioPointer AS A GALLERY PICTURE OF FATHOM BEING GALLERY PICTURE TO Ratio
+            PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER BEING RatioPointer
+            FINALE.
+            """);
+
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.ShouldContain(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an error when a pointer is assigned a variable that is not a pointer.
+    /// </summary>
+    [Fact]
+    public void Check_WithPointerAssignedNonPointerVariable_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME Number AS A PEER BEING 42
+            PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER BEING Number
             FINALE.
             """);
 

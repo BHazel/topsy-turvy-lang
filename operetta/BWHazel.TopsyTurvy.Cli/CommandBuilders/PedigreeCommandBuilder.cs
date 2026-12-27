@@ -9,8 +9,8 @@ namespace BWHazel.TopsyTurvy.Cli.CommandBuilders;
 /// </summary>
 public static class PedigreeCommandBuilder
 {
-    private const string TopsyTurvySpecVersion = "0.9.0";
-    private const string UtopirSpecVersion = "0.0.1-preview4";
+    private const string TopsyTurvySpecVersion = "0.10.0";
+    private const string UtopirSpecVersion = "0.0.1-preview5";
 
     /// <summary>
     /// Builds and configures the <c>pedigree</c> command.

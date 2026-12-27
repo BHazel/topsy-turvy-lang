@@ -146,6 +146,42 @@ public class TypeCheckerExternalFunctionTests
     }
 
     /// <summary>
+    /// Tests that passing an array with the wrong element type to an external function array parameter reports a type error.
+    /// </summary>
+    [Fact]
+    public void Check_WithMismatchedElementTypeForExternalFunctionArray_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "External Array Mismatch"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME words AS A LITTLE LIST OF YARN BEING "a" IF YOU PLEASE.
+            PRAY WELCOME total AS A PEER BEING SUMMON TestArraySum WITH words IF YOU PLEASE.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Tests that passing an array with the matching element type to an external function array parameter type-checks successfully.
+    /// </summary>
+    [Fact]
+    public void Check_WithMatchingElementTypeForExternalFunctionArray_Succeeds()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "External Array Match"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME numbers AS A LITTLE LIST OF PEER BEING 1 AND 2 IF YOU PLEASE.
+            PRAY WELCOME total AS A PEER BEING SUMMON TestArraySum WITH numbers IF YOU PLEASE.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
     /// Runs the type checker on the given source against the test catalogue and returns the result.
     /// </summary>
     /// <param name="source">The source code to check.</param>

@@ -437,4 +437,276 @@ public class TopsyTurvyInterpreterFunctionTests : TopsyTurvyInterpreterTestBase
         output.ShouldHaveSingleItem();
         output[0].ShouldBe("[1, 2, 3]");
     }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method calls the overload whose array parameter element type matches the argument, even when the array is empty.
+    /// </summary>
+    [Fact]
+    public void Execute_WithOverloadsDifferingOnlyInArrayElementType_SelectsByDeclaredElementType()
+    {
+        string source = """
+            HARK! "Array Overloads"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF values AS A LITTLE LIST OF PEER TO FIND YARN
+              AND SO I FIND "numbers"
+            MY DUTY IS DISCHARGED.
+
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF values AS A LITTLE LIST OF YARN TO FIND YARN
+              AND SO I FIND "words"
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME numbers AS A LITTLE LIST OF PEER
+            PRAY WELCOME words AS A LITTLE LIST OF YARN
+            BEHOLD SUMMON describe WITH numbers IF YOU PLEASE.
+            BEHOLD SUMMON describe WITH words IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["numbers", "words"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method writes through a pointer parameter to the caller variable.
+    /// </summary>
+    [Fact]
+    public void Execute_WithPointerParameter_WritesThroughToCallerVariable()
+    {
+        string source = """
+            HARK! "Pointer Parameter"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM increment UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER
+              VIEW FROM target IS APPOINTED SUM OF VIEW FROM target AND 1
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME counter AS A PEER BEING 41
+            SUMMON increment WITH GALLERY PICTURE TO counter IF YOU PLEASE.
+            BEHOLD counter
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["42"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method swaps two caller variables through two pointer parameters.
+    /// </summary>
+    [Fact]
+    public void Execute_WithSwapThroughPointerParameters_SwapsCallerVariables()
+    {
+        string source = """
+            HARK! "Swap"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM swap UNDER THE TERMS OF left AS A GALLERY PICTURE OF PEER AND right AS A GALLERY PICTURE OF PEER
+              PRAY WELCOME held AS A PEER BEING VIEW FROM left
+              VIEW FROM left IS APPOINTED VIEW FROM right
+              VIEW FROM right IS APPOINTED held
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME first AS A PEER BEING 1
+            PRAY WELCOME second AS A PEER BEING 2
+            SUMMON swap WITH GALLERY PICTURE TO first AND GALLERY PICTURE TO second IF YOU PLEASE.
+            BEHOLD first
+            BEHOLD second
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["2", "1"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method reads the element a pointer parameter refers to after pointer arithmetic inside the function body.
+    /// </summary>
+    [Fact]
+    public void Execute_WithPointerParameterIntoArray_ReadsElementAfterArithmetic()
+    {
+        string source = """
+            HARK! "Array Pointer"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM third UNDER THE TERMS OF start AS A GALLERY PICTURE OF PEER TO FIND PEER
+              start IS APPOINTED SUM OF start AND 2
+              AND SO I FIND VIEW FROM start
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME numbers AS A LITTLE LIST OF PEER BEING 10 AND 20 AND 30 IF YOU PLEASE.
+            BEHOLD SUMMON third WITH GALLERY PICTURE TO numbers IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["30"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method returns a pointer from a function that the caller can dereference.
+    /// </summary>
+    [Fact]
+    public void Execute_WithPointerReturnType_ReturnsUsablePointer()
+    {
+        string source = """
+            HARK! "Pointer Return"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM same UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER TO FIND GALLERY PICTURE OF PEER
+              AND SO I FIND target
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME counter AS A PEER BEING 7
+            PRAY WELCOME handle AS A GALLERY PICTURE OF PEER BEING GALLERY PICTURE TO counter
+            PRAY WELCOME again AS A GALLERY PICTURE OF PEER BEING SUMMON same WITH handle IF YOU PLEASE.
+            BEHOLD VIEW FROM again
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["7"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method keeps a local variable alive for as long as a pointer returned from the function refers to it.
+    /// </summary>
+    [Fact]
+    public void Execute_WithPointerToLocalReturned_KeepsTargetAlive()
+    {
+        string source = """
+            HARK! "Pointer To Local"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM makeLocal UNDER NO OBLIGATION TO FIND GALLERY PICTURE OF PEER
+              PRAY WELCOME inner AS A PEER BEING 99
+              AND SO I FIND GALLERY PICTURE TO inner
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME handle AS A GALLERY PICTURE OF PEER BEING SUMMON makeLocal WITH NOTHING IF YOU PLEASE.
+            BEHOLD VIEW FROM handle
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["99"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method calls the overload whose pointer parameter pointee type matches the argument.
+    /// </summary>
+    [Fact]
+    public void Execute_WithOverloadsDifferingOnlyInPointeeType_SelectsByPointeeType()
+    {
+        string source = """
+            HARK! "Pointer Overloads"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER TO FIND YARN
+              AND SO I FIND "number"
+            MY DUTY IS DISCHARGED.
+
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF target AS A GALLERY PICTURE OF FATHOM TO FIND YARN
+              AND SO I FIND "fraction"
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME counter AS A PEER BEING 1
+            PRAY WELCOME ratio AS A FATHOM BEING 1.5
+            BEHOLD SUMMON describe WITH GALLERY PICTURE TO counter IF YOU PLEASE.
+            BEHOLD SUMMON describe WITH GALLERY PICTURE TO ratio IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["number", "fraction"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method accepts NAUGHT as the argument for a pointer parameter and the callee sees an unassigned pointer.
+    /// </summary>
+    [Fact]
+    public void Execute_WithNaughtPassedToPointerParameter_AcceptsUnassignedPointer()
+    {
+        string source = """
+            HARK! "Naught Pointer"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM isNone UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER TO FIND DECREE
+              AND SO I FIND ALIKE target AND NAUGHT
+            MY DUTY IS DISCHARGED.
+
+            BEHOLD SUMMON isNone WITH NAUGHT IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["VERITY"]);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method accepts NAUGHT as the argument for a YARN parameter, as the type checker already allows.
+    /// </summary>
+    [Fact]
+    public void Execute_WithNaughtPassedToYarnParameter_AcceptsNaught()
+    {
+        string source = """
+            HARK! "Naught Yarn"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM show UNDER THE TERMS OF text AS A YARN
+              BEHOLD "called"
+            MY DUTY IS DISCHARGED.
+
+            SUMMON show WITH NAUGHT IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["called"]);
+    }
 }

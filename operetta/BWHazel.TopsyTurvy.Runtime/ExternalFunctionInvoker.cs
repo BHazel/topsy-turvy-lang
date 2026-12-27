@@ -268,6 +268,6 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
             elements.Add(WrapReturnValue(element, elementType, null));
         }
 
-        return TopsyTurvyValue.Array(elements);
+        return TopsyTurvyValue.Array(elements, elementType);
     }
 }

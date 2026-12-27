@@ -18,7 +18,7 @@ namespace BWHazel.TopsyTurvy.Runtime;
 /// The supported types and their .NET representations are:
 /// </para>
 /// <para>
-/// | Topsy Turvy keyword     | <see cref="LiteralType"/>  | .NET type                    |
+/// | Topsy Turvy Keyword     | <see cref="LiteralType"/>  | .NET Type                    |
 /// |-------------------------|----------------------------|------------------------------|
 /// | `PEER`                  | `Integer`                  | `int`                        |
 /// | `CHANCELLOR`            | `Long`                     | `long`                       |
@@ -38,6 +38,12 @@ namespace BWHazel.TopsyTurvy.Runtime;
 /// | `A GALLERY PICTURE OF`  | `Pointer`                  | `TopsyTurvyPointerTarget`    |
 ///
 /// </para>
+/// <para>
+/// An array value also records its declared element type in <see cref="ArrayElementType"/> and a pointer value the type
+/// it refers to in <see cref="PointeeType"/>.  Both are required by their factory methods, so every array and pointer
+/// value has one, and both are <c>null</c> for any other kind of value.  They exist so that overload resolution can
+/// tell apart functions that differ only in an array element type or a pointer pointee type, even for an empty array.
+/// </para>
 /// </remarks>
 public sealed class TopsyTurvyValue
 {
@@ -46,10 +52,14 @@ public sealed class TopsyTurvyValue
     /// </summary>
     /// <param name="rawValue">The underlying .NET value.</param>
     /// <param name="literalType">The Topsy Turvy literal type of the value.</param>
-    private TopsyTurvyValue(object? rawValue, LiteralType literalType)
+    /// <param name="arrayElementType">The declared element type when the value is an array, otherwise <c>null</c>.</param>
+    /// <param name="pointeeType">The type of the value a pointer refers to when the value is a pointer, otherwise <c>null</c>.</param>
+    private TopsyTurvyValue(object? rawValue, LiteralType literalType, LiteralType? arrayElementType = null, LiteralType? pointeeType = null)
     {
         this.RawValue = rawValue;
         this.LiteralType = literalType;
+        this.ArrayElementType = arrayElementType;
+        this.PointeeType = pointeeType;
     }
 
     /// <summary>
@@ -61,6 +71,24 @@ public sealed class TopsyTurvyValue
     /// Gets the Topsy Turvy literal type of this value.
     /// </summary>
     public LiteralType LiteralType { get; }
+
+    /// <summary>
+    /// Gets the declared element type of an array value, or <c>null</c> when this value is not an array.
+    /// </summary>
+    /// <remarks>
+    /// Overload resolution reads this to tell apart two overloads that differ only in an array element type,
+    /// since the elements themselves cannot answer that for an empty array.
+    /// </remarks>
+    public LiteralType? ArrayElementType { get; }
+
+    /// <summary>
+    /// Gets the type of the value a pointer refers to, or <c>null</c> when this value is not a pointer.
+    /// </summary>
+    /// <remarks>
+    /// Overload resolution reads this to tell apart two overloads that differ only in pointee type.
+    /// Every pointer value has one as <see cref="Pointer"/> requires it.
+    /// </remarks>
+    public LiteralType? PointeeType { get; }
 
     /// <summary>
     /// Creates a 32-bit signed integer value (<c>PEER</c>).
@@ -206,6 +234,7 @@ public sealed class TopsyTurvyValue
     /// Creates an array value from a list of elements (<c>A LITTLE LIST OF</c>).
     /// </summary>
     /// <param name="elements">The ordered list of elements.</param>
+    /// <param name="elementType">The declared element type of the array.</param>
     /// <remarks>
     /// The list is stored by reference; two array variables assigned to the same list share the same underlying storage,
     /// implementing reference semantics for arrays.
@@ -219,14 +248,15 @@ public sealed class TopsyTurvyValue
     ///     TopsyTurvyValue.Integer(3),
     /// ];
     /// 
-    /// TopsyTurvyValue value = TopsyTurvyValue.Array(elements);
+    /// TopsyTurvyValue value = TopsyTurvyValue.Array(elements, LiteralType.Integer);
     /// </code>
-    public static TopsyTurvyValue Array(List<TopsyTurvyValue> elements) => new(elements, LiteralType.Array);
+    public static TopsyTurvyValue Array(List<TopsyTurvyValue> elements, LiteralType elementType) => new(elements, LiteralType.Array, elementType);
 
     /// <summary>
     /// Creates a pointer value referring to the given target (<c>A GALLERY PICTURE OF</c>).
     /// </summary>
     /// <param name="target">The location this pointer refers to.</param>
+    /// <param name="pointeeType">The type of the value the pointer refers to, which every pointer value must carry.</param>
     /// <remarks>
     /// An unassigned pointer is represented by <see cref="Null"/>, not by this factory: a
     /// <see cref="LiteralType"/><c>.Pointer</c> value always carries a real target.
@@ -234,9 +264,9 @@ public sealed class TopsyTurvyValue
     /// <returns>A new <see cref="TopsyTurvyValue"/> wrapping the pointer target.</returns>
     /// <code>
     /// TopsyTurvyPointerTarget target = TopsyTurvyPointerTarget.ForVariable(environment, "Number");
-    /// TopsyTurvyValue value = TopsyTurvyValue.Pointer(target);
+    /// TopsyTurvyValue value = TopsyTurvyValue.Pointer(target, LiteralType.Integer);
     /// </code>
-    public static TopsyTurvyValue Pointer(TopsyTurvyPointerTarget target) => new(target, LiteralType.Pointer);
+    public static TopsyTurvyValue Pointer(TopsyTurvyPointerTarget target, LiteralType pointeeType) => new(target, LiteralType.Pointer, pointeeType: pointeeType);
 
     /// <summary>
     /// Evaluates the truthiness of this value in a boolean context.

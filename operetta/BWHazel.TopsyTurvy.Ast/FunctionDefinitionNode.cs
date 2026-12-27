@@ -15,13 +15,15 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// </para>
 /// <para>
 /// Each parameter carries its name, declared <see cref="LiteralType"/>, and source location as a
-/// single <see cref="TypedParameter"/>.  The <see cref="ReturnType"/> is <c>null</c> for void
+/// single <see cref="TypedParameter"/>, along with the element type of an array parameter or the pointee type of a
+/// pointer parameter.  The <see cref="ReturnType"/> is <c>null</c> for void
 /// functions (those declared without <c>TO FIND</c>).  When non-null it holds the
 /// <see cref="LiteralType"/> that every <see cref="ReturnNode"/> in the body must evaluate to.
 /// </para>
 /// <para>
 /// When <see cref="ReturnType"/> is <see cref="LiteralType.Array"/>, <see cref="ReturnArrayElementType"/>
-/// holds the declared element type.
+/// holds the declared element type.  Likewise, when it is <see cref="LiteralType.Pointer"/>,
+/// <see cref="ReturnPointeeType"/> holds the declared pointee type.
 /// </para>
 /// <para>
 /// For example, the following function sums the number of Conservative and Liberal lords:
@@ -106,6 +108,11 @@ public class FunctionDefinitionNode : Statement
     /// Gets or initialises the declared element type, when <see cref="ReturnType"/> is <see cref="LiteralType.Array"/>; otherwise <c>null</c>.
     /// </summary>
     public LiteralType? ReturnArrayElementType { get; init; }
+
+    /// <summary>
+    /// Gets or initialises the declared pointee type, when <see cref="ReturnType"/> is <see cref="LiteralType.Pointer"/>; otherwise <c>null</c>.
+    /// </summary>
+    public LiteralType? ReturnPointeeType { get; init; }
 
     /// <summary>
     /// Gets or initialises the block of statements in the function body.

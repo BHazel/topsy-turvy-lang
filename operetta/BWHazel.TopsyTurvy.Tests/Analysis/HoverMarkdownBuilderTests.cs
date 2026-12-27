@@ -92,6 +92,29 @@ public class HoverMarkdownBuilderTests
     }
 
     /// <summary>
+    /// Tests that the <see cref="HoverMarkdownBuilder.Build(SymbolInfo)"/> method produces the expected Markdown for a function symbol with a pointer-typed parameter and return type.
+    /// </summary>
+    [Fact]
+    public void Build_WithFunctionWithPointerParameterAndReturnType_ReturnsSignatureWithPointeeTypes()
+    {
+        SymbolInfo info = new()
+        {
+            Name = "same",
+            Kind = SymbolKind.Function,
+            DeclaredType = LiteralType.Pointer,
+            DeclaredPointeeType = LiteralType.Integer,
+            TypedParameters =
+            [
+                new TypedParameter("target", LiteralType.Pointer, new(new(0, 0), new(0, 0)), PointeeType: LiteralType.Integer)
+            ]
+        };
+
+        string result = HoverMarkdownBuilder.Build(info);
+
+        result.ShouldBe("**(function)** `same`(target AS A GALLERY PICTURE OF PEER) TO FIND GALLERY PICTURE OF PEER");
+    }
+
+    /// <summary>
     /// Tests that the <see cref="HoverMarkdownBuilder.Build(SymbolInfo)"/> method produces the expected Markdown for a function symbol with an empty parameters list.
     /// </summary>
     [Fact]

@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Threading.Tasks;
 
 namespace BWHazel.TopsyTurvy.Cli.E2ETests;
@@ -45,6 +49,27 @@ public sealed class SorcererCommandTests(CliFixture fixture)
         THE CURTAIN RISES.
         greeting IS APPOINTED SUMMON Greet WITH "Ko-Ko" IF YOU PLEASE.
         BEHOLD greeting
+        FINALE.
+        """;
+
+    private const string HelpersSource = """
+        HARK! "Helpers"
+        PRINCIPALS
+        THE CURTAIN RISES.
+        IT IS MY DUTY TO PERFORM Double UNDER THE TERMS OF n AS A PEER TO FIND PEER
+            AND SO I FIND SUM OF n AND n
+        MY DUTY IS DISCHARGED.
+        FINALE.
+        """;
+
+    private const string AdmittingSource = """
+        HARK! "Admitting"
+        PRAY ADMIT "my-helpers.topsy"
+        PRINCIPALS
+          PRAY WELCOME r AS A PEER
+        THE CURTAIN RISES.
+        r IS APPOINTED SUMMON Double WITH 21 IF YOU PLEASE.
+        AND SO I FIND r
         FINALE.
         """;
 
@@ -771,5 +796,89 @@ public sealed class SorcererCommandTests(CliFixture fixture)
         exitCode.ShouldBe(1);
         stderr.ShouldContain("BEHOLD is only supported");
         stderr.ShouldNotContain("at BWHazel.TopsyTurvy");
+    }
+
+    /// <summary>
+    /// Tests that <c>--config type:library</c> builds a library with no <c>runtimeconfig.json</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("library")]
+    [InlineData("lib")]
+    public async Task Sorcerer_ConfigTypeLibrary_BuildsLibraryWithoutRuntimeConfig(string type)
+    {
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "prog.topsy"), ValidSource);
+
+        (int exitCode, string _, string _) = await this.RunAsync($"sorcerer prog.topsy --target dotnet --config type:{type} --tiptoe");
+
+        exitCode.ShouldBe(0);
+        File.Exists(Path.Combine(this.WorkingDirectory, "prog.dll")).ShouldBeTrue();
+        File.Exists(Path.Combine(this.WorkingDirectory, "prog.runtimeconfig.json")).ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Tests that an unsupported <c>--config type</c> value fails and names the key.
+    /// </summary>
+    [Fact]
+    public async Task Sorcerer_ConfigTypeInvalid_FailsWithMessage()
+    {
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "prog.topsy"), ValidSource);
+
+        (int exitCode, string _, string stderr) = await this.RunAsync("sorcerer prog.topsy --target dotnet --config type:bogus --tiptoe");
+
+        exitCode.ShouldNotBe(0);
+        stderr.ShouldContain("type");
+    }
+
+    /// <summary>
+    /// Tests that an invalid <c>--config rootNamespace</c> value fails and names the key.
+    /// </summary>
+    [Fact]
+    public async Task Sorcerer_ConfigRootNamespaceInvalid_FailsWithMessage()
+    {
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "prog.topsy"), ValidSource);
+
+        (int exitCode, string _, string stderr) = await this.RunAsync("sorcerer prog.topsy --target dotnet --config rootNamespace:1Bad.Name --tiptoe");
+
+        exitCode.ShouldNotBe(0);
+        stderr.ShouldContain("rootNamespace");
+    }
+
+    /// <summary>
+    /// Tests that a file imported with <c>PRAY ADMIT</c> becomes a class named after the file, inside the configured root namespace.
+    /// </summary>
+    [Fact]
+    public async Task Sorcerer_ImportedFile_BecomesClassInRootNamespace()
+    {
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "my-helpers.topsy"), HelpersSource);
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "prog.topsy"), AdmittingSource);
+
+        (int exitCode, string _, string _) = await this.RunAsync("sorcerer prog.topsy --target dotnet --config type:lib --config rootNamespace:Mikado.Titipu --tiptoe");
+
+        exitCode.ShouldBe(0);
+        using FileStream stream = File.OpenRead(Path.Combine(this.WorkingDirectory, "prog.dll"));
+        using PEReader peReader = new(stream);
+        MetadataReader reader = peReader.GetMetadataReader();
+        List<string> typeNames = [.. reader.TypeDefinitions
+            .Select(handle => reader.GetTypeDefinition(handle))
+            .Select(type => $"{reader.GetString(type.Namespace)}.{reader.GetString(type.Name)}")];
+        typeNames.ShouldContain("Mikado.Titipu.MyHelpers");
+        typeNames.ShouldContain("Mikado.Titipu.Opera");
+    }
+
+    /// <summary>
+    /// Tests that an executable built from a programme that imports another file runs and returns the result of the admitted function.
+    /// </summary>
+    [Fact]
+    public async Task Sorcerer_ImportedFileExecutable_RunsAndReturnsResult()
+    {
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "my-helpers.topsy"), HelpersSource);
+        File.WriteAllText(Path.Combine(this.WorkingDirectory, "prog.topsy"), AdmittingSource);
+
+        (int exitCode, string _, string _) = await this.RunAsync("sorcerer prog.topsy --target dotnet --tiptoe");
+
+        exitCode.ShouldBe(0);
+        using Process process = Process.Start(new ProcessStartInfo("dotnet", "prog.dll") { WorkingDirectory = this.WorkingDirectory })!;
+        process.WaitForExit();
+        process.ExitCode.ShouldBe(42);
     }
 }

@@ -109,6 +109,15 @@ The following keywords appeared in earlier drafts and versions of the language a
 | `IS HENCEFORTH A` | `AS IT WERE` | In-place type cast (removed in v0.5.0; use expression cast `AS IT WERE <expr> AS A <type>` instead) |
 | `JUST SO` | *(removed)* | Implicit result variable (removed in v0.5.0; standalone expression statements now produce a warning) |
 
+### Git Working Tree and Staged Changes
+
+Staged changes in the index are the user's own record of what has been reviewed and what belongs in each commit; losing them forces a re-review and can make a clean commit impossible to recover.  Treat the index as the user's work.
+
+* **Avoid `git stash` where possible.**  To see how the code behaved before a change, for example to confirm a bug is pre-existing, use `git worktree add <path> HEAD` in the scratchpad directory and build and run there, or read the original with `git show HEAD:<path>`.  Neither touches the working tree or the index.
+* **If a stash is unavoidable, preserve the index.**  Record `git status --short` first, run `git stash push`, and restore with `git stash pop --index`, never a plain `git stash pop`, which restores file contents but silently unstages everything that was staged.  Untracked files are not stashed unless `-u` is given, and `-u` should not be used without a clear need.
+* **Check afterwards.**  Run `git status --short` again and confirm the first column (the staged state) matches what was recorded.  If `--index` reports a conflict, or the staged state differs, stop and tell the user immediately with the exact commands run; do not attempt to repair the index by guesswork.
+* **Do not run `git add`, `git reset`, `git checkout -- <path>` or `git restore` unprompted.**  They change the index or discard working-tree edits.  Commit only when asked.
+
 ### Specific Files
 
 * **`DEVELOPMENT.md`:** The current development state, which is a summary of the latest changes from the last coding session.
@@ -118,7 +127,7 @@ The following keywords appeared in earlier drafts and versions of the language a
 
 ### Technical Stack
 
-* **Runtime:** .NET 10
+* **Runtime:** .NET 11
 * **Root Namespace:** `BWHazel.TopsyTurvy`
 * **Key Libraries:** `Superpower` (Parsing), `System.CommandLine` (CLI), `Spectre.Console` (UX)
 * **Architecture:** LSP-ready. Parser must be decoupled from runtime and provide full source mapping (line/column) and diagnostic collections.
@@ -216,7 +225,7 @@ Use the `/implement-topsy-turvy-language-feature` skill as it is the single sour
 
 The skill also covers the visual editor layer (`VisualGraphBuilder`). Every new or renamed AST node type that produces a statement or expression needs a corresponding `Create*` or expression branch in `VisualGraphBuilder.cs`: consult the node-mapping table in the skill for the full list.
 
-`apps/apple/TopsyTurvy/Theatre/Editor/TopsyKeywords.swift` joins the REPL/Monaco/TextMate keyword-highlighting group as of Phase 2: it mirrors `KeywordData.Keywords` on the Swift side (word-by-word, since `CodeEditorView`'s reserved-identifier matching cannot anchor a trailing word-boundary against a keyword's own punctuation) to build `TopsyLanguageConfiguration`'s `reservedIdentifiers`. Update it alongside every other keyword-list sync point whenever `KeywordData.Keywords` changes.
+`apps/apple/TopsyTurvy/Theatre/Editor/TopsyTurvyKeywords.swift` joins the REPL/Monaco/TextMate keyword-highlighting group as of Phase 2: it mirrors `KeywordData.Keywords` on the Swift side (word-by-word, since `CodeEditorView`'s reserved-identifier matching cannot anchor a trailing word-boundary against a keyword's own punctuation) to build `TopsyLanguageConfiguration`'s `reservedIdentifiers`. Update it alongside every other keyword-list sync point whenever `KeywordData.Keywords` changes.
 
 `extensions/vim/syntax/topsy.vim` (and `extensions/vim/syntax/utopir.vim` for UtopIR) is a hand-ported Vim regex copy of the TextMate grammars and also joins the keyword-highlighting group. Update it whenever `topsy-turvy.tmLanguage.json` or `utopir.tmLanguage.json` changes, and `extensions/vim/indent/topsy.vim` whenever the `SourceFormatter` depth keyword lists change. Run `vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim` from the repository root to check it.
 
@@ -270,6 +279,15 @@ The v2 native export contract is frozen — any change to its shape must update 
 
 `PhraseContext.cs` in this project deliberately duplicates `CompletionHandler.GetPhraseContext` in `BWHazel.TopsyTurvy.LanguageServer` (the Embedded project cannot reference the OmniSharp-dependent LanguageServer project) — if the phrase-parsing rule ever changes, update both.
 
+### App Store Metadata (`apps/apple/TopsyTurvy/Theatre/`)
+
+| Change | What to Update |
+|---|---|
+| The app, or the embedded .NET library (including through a .NET or package upgrade), starts using another [required reason API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). | `PrivacyInfo.xcprivacy`: add the category and reason code. `nm -u` on the built library lists the system functions it imports. |
+| The app gains encryption of its own, or collects or tracks data. | `ITSAppUsesNonExemptEncryption` in `Info.plist` for encryption; the data and tracking keys in `PrivacyInfo.xcprivacy` for data, and the App Privacy answers in App Store Connect. |
+| A native library is added to the app, or the packaging in `scripts/build-embedded-xcframework.sh` changes. | Embed it as a `.framework`, never a loose `.dylib` (rejected as `ITMS-90426`), with a `MinimumOSVersion` that matches its binary and its dSYM included in the XCFramework. |
+| A build is to be uploaded to App Store Connect. | Raise `CURRENT_PROJECT_VERSION`: each upload of a version needs a higher build number. After uploading, check the processing email or Build Uploads in TestFlight: validation in Xcode does not catch everything. |
+
 ### XML Documentation
 
 All `public`, `internal` and `private` types and members require XML documentation comments.  Whenever a class or method is added or its behaviour changes its XML documentation must be updated in the same commit.  Stale XML comments are actively harmful as they are the source of truth for the generated API reference and for IntelliSense tooltips.
@@ -290,9 +308,9 @@ The `cli-repl.md` page describes how the REPL works in detail.  It must be kept 
 
 ## Implementing Language Features
 
-When a new language feature is added to `specifications/TopsyTurvy.md`, changes are required across multiple files spanning four projects.  Before starting any implementation work read the complete workflow and constraints in `.claude/commands/implement-topsy-turvy-language-feature.md`. That file is the single authoritative guide for this process and covers layer order, build checkpoints, per-layer constraints and what to verify at each step.
+When a new language feature is added to `specifications/TopsyTurvy.md`, changes are required across multiple files spanning four projects.  Before starting any implementation work read the complete workflow and constraints in `.claude/skills/implement-topsy-turvy-language-feature/SKILL.md`. That file is the single authoritative guide for this process and covers layer order, build checkpoints, per-layer constraints and what to verify at each step.
 
-When a new instruction or type is added to `specifications/UtopIR.md` instead, the equivalent guide is `.claude/commands/implement-utopir-feature.md`, covering UtopIR's own layer order (`UtopIR.Ast` → `UtopIR.Parser` → `UtopIR.Transformer` → `UtopIR.Analysis` → `UtopIR.Emitters.Cil`).
+When a new instruction or type is added to `specifications/UtopIR.md` instead, the equivalent guide is `.claude/skills/implement-utopir-feature/SKILL.md`, covering UtopIR's own layer order (`UtopIR.Ast` → `UtopIR.Parser` → `UtopIR.Transformer` → `UtopIR.Analysis` → `UtopIR.Emitters.Cil`).
 
 After completing the implementation, documentation must also be kept in sync:
 

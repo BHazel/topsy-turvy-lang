@@ -48,6 +48,11 @@ internal sealed class CilGenerator
     private readonly Dictionary<(string MethodName, int LocalIndex), string> localNamesByMethodAndIndex = [];
 
     /// <summary>
+    /// Holds each emitted method, in listing order, as its CLR identity and display name.
+    /// </summary>
+    private readonly List<(string MethodKey, string DisplayName)> methodsInOrder = [];
+
+    /// <summary>
     /// Gets or sets the name of the function currently being emitted, used to scope
     /// <see cref="RegisterLocalName"/> registrations to the right method.
     /// </summary>
@@ -57,6 +62,16 @@ internal sealed class CilGenerator
     /// function it belongs to.
     /// </remarks>
     public string CurrentMethodName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Records a method in the order it should appear in the listing, with the name to show in its header.
+    /// </summary>
+    /// <param name="methodKey">The CLR identity of the method, in the form <c>Namespace.Class::Method</c>.</param>
+    /// <param name="displayName">The name shown in the <c>// name</c> header line, such as the full UtopIR function name.</param>
+    public void RegisterMethod(string methodKey, string displayName)
+    {
+        this.methodsInOrder.Add((methodKey, displayName));
+    }
 
     /// <summary>
     /// Records the UtopIR name for a local, keyed on <see cref="CurrentMethodName"/> and its index,
@@ -70,11 +85,11 @@ internal sealed class CilGenerator
     }
 
     /// <summary>
-    /// Disassembles every method defined on the entry point type of the assembly into a bare IL
+    /// Disassembles every method registered with <see cref="RegisterMethod"/> into a bare IL
     /// instruction listing, substituting registered UtopIR names for local variable references.
     /// </summary>
     /// <remarks>
-    /// Methods are listed in declaration order: every <see cref="UtopIRFunctionDefinition"/> in
+    /// Methods are listed in registration order: every <see cref="UtopIRFunctionDefinition"/> in
     /// <see cref="UtopIRProgram.Functions"/> order, then the real CLR entry point <c>Main</c> last,
     /// each preceded by a <c>// &lt;name&gt;</c> header line. Local names are substituted inline on
     /// each <c>ldloc</c>/<c>stloc</c> line via <see cref="UtopIrCilInstructionFormatter"/>.
@@ -85,12 +100,15 @@ internal sealed class CilGenerator
     {
         AssemblyDefinition assembly = AssemblyDefinition.FromBytes(assemblyBytes);
         ModuleDefinition module = assembly.ManifestModule!;
-        TypeDefinition operaType = module.TopLevelTypes.Single(type => type.Name == "Opera");
+        Dictionary<string, MethodDefinition> methodsByKey = module.GetAllTypes()
+            .SelectMany(type => type.Methods.Select(method => (Key: $"{type.FullName}::{method.Name}", Method: method)))
+            .ToDictionary(entry => entry.Key, entry => entry.Method);
 
         StringBuilder builder = new();
         bool isFirstMethod = true;
-        foreach (MethodDefinition method in operaType.Methods)
+        foreach ((string methodKey, string displayName) in this.methodsInOrder)
         {
+            MethodDefinition method = methodsByKey[methodKey];
             if (method.CilMethodBody is null)
             {
                 continue;
@@ -102,10 +120,10 @@ internal sealed class CilGenerator
             }
 
             isFirstMethod = false;
-            builder.AppendLine($"// {method.Name}");
+            builder.AppendLine($"// {displayName}");
 
             Dictionary<int, string> localNames = this.localNamesByMethodAndIndex
-                .Where(entry => entry.Key.MethodName == method.Name)
+                .Where(entry => entry.Key.MethodName == methodKey)
                 .ToDictionary(entry => entry.Key.LocalIndex, entry => entry.Value);
 
             UtopIrCilInstructionFormatter formatter = new(localNames);

@@ -655,7 +655,7 @@ public sealed class VisualGraphBuilder
     private static string FunctionSubtitle(FunctionDefinitionNode node)
     {
         string returnLabel = node.ReturnType is not null
-            ? $"→ {FormatLiteralType(node.ReturnType.Value, node.ReturnArrayElementType)}"
+            ? $"→ {FormatLiteralType(node.ReturnType.Value, node.ReturnArrayElementType, node.ReturnPointeeType)}"
             : string.Empty;
 
         return returnLabel.Length > 0
@@ -682,7 +682,7 @@ public sealed class VisualGraphBuilder
 
         foreach (TypedParameter parameter in node.Parameters)
         {
-            string paramLabel = $"{parameter.Name} : {FormatLiteralType(parameter.Type, parameter.ArrayElementType)}";
+            string paramLabel = $"{parameter.Name} : {FormatLiteralType(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}";
             statementNode.AddPort(this.MakePort(statementNode, paramLabel, VisualPortRole.DataOut));
         }
 
@@ -705,6 +705,7 @@ public sealed class VisualGraphBuilder
         openerNode.AstNode = node;
         openerNode.NodeLiteralType = node.ReturnType;
         openerNode.ArrayElementLiteralType = node.ReturnArrayElementType;
+        openerNode.PointerPointeeLiteralType = node.ReturnPointeeType;
         openerNode.AddPort(this.MakePort(openerNode, "Out", VisualPortRole.FlowOut));
         diagram.Nodes.Add(openerNode);
 
@@ -725,6 +726,7 @@ public sealed class VisualGraphBuilder
             termNode.SymbolIdentifierNodeName = parameter.Name;
             termNode.NodeLiteralType = parameter.Type;
             termNode.ArrayElementLiteralType = parameter.ArrayElementType;
+            termNode.PointerPointeeLiteralType = parameter.PointeeType;
 
             TopsyTurvyVisualPortModel termOutPort = this.MakePort(termNode, "Out", VisualPortRole.DataOut);
             termNode.AddPort(termOutPort);
@@ -1791,15 +1793,28 @@ public sealed class VisualGraphBuilder
     }
 
     /// <summary>
-    /// Formats a literal type into a human-readable string representation, including the element type when the type is an array.
+    /// Formats a <see cref="LiteralType"/> for display, including the element type of an array or the pointee type of a pointer.
     /// </summary>
     /// <param name="type">The literal type to format.</param>
     /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
+    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
     /// <returns>A human-readable string representation of the literal type.</returns>
-    private static string FormatLiteralType(LiteralType type, LiteralType? elementType) =>
-        type == LiteralType.Array && elementType is not null
-            ? $"{FormatLiteralType(type)} {FormatLiteralType(elementType.Value)}"
-            : FormatLiteralType(type);
+    private static string FormatLiteralType(LiteralType type, LiteralType? elementType, LiteralType? pointeeType)
+    {
+        string displayName = FormatLiteralType(type);
+
+        if (type == LiteralType.Array && elementType is not null)
+        {
+            return $"{displayName} {FormatLiteralType(elementType.Value)}";
+        }
+
+        if (type == LiteralType.Pointer && pointeeType is not null)
+        {
+            return $"{displayName} {FormatLiteralType(pointeeType.Value)}";
+        }
+
+        return displayName;
+    }
 
     /// <summary>
     /// Formats an array declaration size expression for display in its node subtitle.

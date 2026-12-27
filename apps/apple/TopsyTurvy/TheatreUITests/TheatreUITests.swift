@@ -25,13 +25,19 @@ final class TheatreUITests: XCTestCase {
         
         var formatButton = app.buttons["EditorHostView.formatButton"]
         if !formatButton.exists {
-            app.buttons["OverflowBarButtonItem"].tap()
+            // The overflow button belongs to the system, so it can only be found by its "More" label.
+            let overflowButton = app.buttons["More"].firstMatch
+            if !overflowButton.waitForExistence(timeout: 3) {
+                XCTFail("expected the Format button or the toolbar overflow button; visible buttons: \(self.describeButtons(app))")
+                return
+            }
+
+            overflowButton.tap()
             formatButton = app.buttons["Format"]
         }
-        
+
         if !formatButton.waitForExistence(timeout: 3) {
-            let visibleButtons = app.buttons.allElementsBoundByIndex.map { "\($0.label) [\($0.identifier)]" }
-            XCTFail("expected the Format button to exist directly or in the overflow menu; visible buttons: \(visibleButtons)")
+            XCTFail("expected the Format button to exist directly or in the overflow menu; visible buttons: \(self.describeButtons(app))")
             return
         }
         
@@ -40,6 +46,38 @@ final class TheatreUITests: XCTestCase {
         let editor = app.textViews.firstMatch
         let formatted = expectation(for: NSPredicate(format: "value CONTAINS 'HARK!'"), evaluatedWith: editor)
         wait(for: [formatted], timeout: 5)
+    }
+
+    /// Tests that each Add button in the Arguments and Input sheet focuses the field it adds.
+    func testAddingAnArgumentOrInputLineFocusesTheNewField() {
+        let app = self.launchIntoDocument()
+
+        var inputsButton = app.buttons["Arguments & Input"]
+        if !inputsButton.exists {
+            app.buttons["More"].firstMatch.tap()
+            inputsButton = app.buttons["Arguments & Input"]
+        }
+
+        XCTAssertTrue(inputsButton.waitForExistence(timeout: 3), "expected the Arguments & Input button")
+        inputsButton.tap()
+
+        let additions = [
+            (button: "Add Command-Line Argument", text: "first"),
+            (button: "Add Command-Line Argument", text: "second"),
+            (button: "Add Standard Input Line", text: "third")
+        ]
+
+        for addition in additions {
+            let addButton = app.buttons[addition.button]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 5), "expected the \(addition.button) button")
+            addButton.tap()
+            // The first appearance of the keyboard can be slow, and anything typed before it is lost.
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 15), "expected the keyboard to appear")
+            app.typeText(addition.text)
+
+            let field = app.textFields.matching(NSPredicate(format: "value == %@", addition.text)).firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 3), "expected a new field containing \(addition.text)")
+        }
     }
 
     /// Tests that Stop halts an infinite loop and that the Perform button re-enables.
@@ -83,8 +121,14 @@ final class TheatreUITests: XCTestCase {
             }
         }
 
-        let createDocumentButton = app.buttons["Create Document"]
-        XCTAssertTrue(createDocumentButton.waitForExistence(timeout: 10), "expected the document browser Create Document button to appear")
+        // The launch scene also leaves a hidden system button with the same name, so tap the one on screen.
+        let createDocumentButtons = app.buttons.matching(identifier: "Create Programme")
+        XCTAssertTrue(createDocumentButtons.firstMatch.waitForExistence(timeout: 10), "expected the document browser Create Programme button to appear")
+        guard let createDocumentButton = createDocumentButtons.allElementsBoundByIndex.first(where: \.isHittable) else {
+            XCTFail("expected a Create Programme button that can be tapped")
+            return app
+        }
+        
         createDocumentButton.tap()
 
         XCTAssertTrue(
@@ -111,6 +155,16 @@ final class TheatreUITests: XCTestCase {
 
         XCTAssertTrue(self.hasKeyboardFocus(editor), "expected the code editor to gain keyboard focus after tapping")
         editor.typeText(text)
+    }
+
+    /// Describes every button currently in the app's accessibility hierarchy for test failure messages.
+    ///
+    /// - Parameters:
+    ///   - app: The app proxy for testing.
+    ///
+    /// - Returns: Each button as `label [identifier]`.
+    private func describeButtons(_ app: XCUIApplication) -> [String] {
+        app.buttons.allElementsBoundByIndex.map { "\($0.label) [\($0.identifier)]" }
     }
 
     /// Gets whether an element currently has keyboard focus.

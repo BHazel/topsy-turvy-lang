@@ -435,6 +435,7 @@ public class SymbolTable
             Kind = SymbolKind.Function,
             DeclaredType = function.ReturnType,
             DeclaredArrayElementType = function.ReturnArrayElementType,
+            DeclaredPointeeType = function.ReturnPointeeType,
             TypedParameters = function.Parameters,
             DefinitionLine = function.NameSpan.Start.Line,
             DefinitionColumn = function.NameSpan.Start.Column,
@@ -453,7 +454,7 @@ public class SymbolTable
                     Name = parameter.Name,
                     Kind = SymbolKind.Parameter,
                     DeclaredType = parameter.Type,
-                    TypeDisplayName = LiteralTypeNames.ToDisplayName(parameter.Type),
+                    TypeDisplayName = LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType),
                     DefinitionLine = parameter.Span.Start.Line,
                     DefinitionColumn = parameter.Span.Start.Column
                 };

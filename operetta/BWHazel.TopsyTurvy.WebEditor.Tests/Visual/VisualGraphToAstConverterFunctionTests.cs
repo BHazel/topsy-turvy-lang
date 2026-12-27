@@ -63,6 +63,33 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
     }
 
     /// <summary>
+    /// Tests that a function definition with a pointer-typed parameter and a pointer-typed return type round-trips
+    /// with both pointee types preserved, distinct from each other so a swap between the two would be caught.
+    /// </summary>
+    [Fact]
+    public void RoundTrip_FunctionDefinition_PreservesPointerParameterAndReturnPointeeTypes()
+    {
+        FunctionDefinitionNode function = new()
+        {
+            Name = "locate",
+            NameSpan = PlaceholderSpan,
+            Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.String)],
+            ReturnType = LiteralType.Pointer,
+            ReturnPointeeType = LiteralType.Integer,
+            Body = [],
+            Span = PlaceholderSpan,
+        };
+
+        ProgramNode reconstructed = RoundTrip(WrapInProgram(function));
+
+        FunctionDefinitionNode result = reconstructed.Statements.OfType<FunctionDefinitionNode>().Single();
+        result.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
+        result.Parameters[0].PointeeType.ShouldBe(LiteralType.String);
+        result.ReturnType.ShouldBe(LiteralType.Pointer);
+        result.ReturnPointeeType.ShouldBe(LiteralType.Integer);
+    }
+
+    /// <summary>
     /// Tests that a function with no return type stays without one after round-tripping.
     /// </summary>
     [Fact]

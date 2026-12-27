@@ -119,7 +119,7 @@ public class ProgramRunner
     /// <param name="filePath">The path of the Topsy Turvy file being checked or run.</param>
     /// <param name="fileSystem">The file system to use, or <c>null</c> to use the real file system.</param>
     /// <returns>A file resolver function..</returns>
-    private static Func<string, string?> CreateFileResolver(string filePath, IFileSystem? fileSystem)
+    internal static Func<string, string?> CreateFileResolver(string filePath, IFileSystem? fileSystem)
     {
         IFileSystem fs = fileSystem ?? new Testably.Abstractions.RealFileSystem();
         string? sourceDirectory = fs.Path.GetDirectoryName(fs.Path.GetFullPath(filePath));

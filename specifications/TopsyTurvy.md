@@ -1,6 +1,6 @@
 # Topsy Turvy
 ## A Gilbert & Sullivan Operetta Programming Language
-### Language Specification — Version 0.9.0
+### Language Specification — Version 0.10.0
 
 > *"Things are seldom what they seem; skim milk masquerades as cream."*
 > — H.M.S. Pinafore
@@ -731,6 +731,8 @@ MY DUTY IS DISCHARGED.
 ```
 
 - A parameter, or the `TO FIND` return type, may be `LITTLE LIST OF <type>` — the same array-type annotation `PRAY WELCOME` declarations already use (see §16 Arrays). Inside the function body an array parameter behaves exactly like an ordinary array variable: it may be indexed with `VICTIM`, its length read with `RECKONING OF`, and it may itself be passed as an argument where another array parameter is expected.
+- An array argument must have exactly the declared element type: for example, `LITTLE LIST OF YARN` is not accepted where `LITTLE LIST OF PEER` is declared, and no numeric widening applies to elements, since arrays are shared by reference and a write through the callee must preserve the element type the caller declared. The same exact match applies to the value of `AND SO I FIND` against a `TO FIND LITTLE LIST OF <type>` return type, and to assigning one array variable to another.
+- Two functions sharing a name may differ only in an array parameter element type (see Overloading below); two declarations with the same array element types are a duplicate declaration.
 
 **Example:**
 
@@ -744,6 +746,24 @@ IT IS MY DUTY TO PERFORM sumArray UNDER THE TERMS OF nums AS A LITTLE LIST OF PE
   AND SO I FIND total
 MY DUTY IS DISCHARGED.
 ```
+
+### Pointer Parameters and Return Values
+
+```topsy
+IT IS MY DUTY TO PERFORM increment UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER
+  VIEW FROM target IS APPOINTED SUM OF VIEW FROM target AND 1
+MY DUTY IS DISCHARGED.
+
+PRAY WELCOME counter AS A PEER BEING 41
+SUMMON increment WITH GALLERY PICTURE TO counter IF YOU PLEASE.
+```
+
+- A parameter, or the `TO FIND` return type, may be `GALLERY PICTURE OF <type>` — the same pointer-type annotation `PRAY WELCOME` declarations already use (see §17 Pointers). `<type>` is a scalar type; `NAUGHT` is not a valid pointee type, and a pointer to a pointer is not supported. Inside the function body a pointer parameter behaves exactly like an ordinary pointer variable: it may be read with `VIEW FROM`, written through with `VIEW FROM ... IS APPOINTED`, re-pointed along an array or `YARN` with `SUM OF`/`DIFFERENCE OF`, and compared with `NAUGHT`.
+- A pointer argument may be a `GALLERY PICTURE TO <variable>` expression written directly in the call, a pointer variable, the result of pointer arithmetic, or a call to a function that returns a pointer — the same forms that may be assigned to a pointer variable (see §17). `NAUGHT` is also accepted, and arrives in the function as an unassigned pointer.
+- A pointer argument must have exactly the declared pointee type, with no numeric widening, for the same reason a pointer declaration must: a write through the pointer must preserve the real type of its target. The same exact match applies to the value of `AND SO I FIND` against a `TO FIND GALLERY PICTURE OF <type>` return type, and to a call result used to initialise or assign a pointer variable. A pointer to a `YARN` variable has pointee type `STITCH`, and a pointer to an array has the array element type.
+- Two functions sharing a name may differ only in a pointer parameter pointee type (see Overloading below); two declarations with the same pointee types are a duplicate declaration.
+- A function reaches a caller variable only through a pointer it is given, so this does not make a function a closure (the rule in this section that functions receive values only through their parameters is unchanged).
+- A pointer keeps its target alive. A function may therefore return a pointer to one of its own local variables, or to its own parameter, and the caller may still read and write through it after the function has finished.
 
 ### Overloading
 
@@ -1031,7 +1051,7 @@ PRAY WELCOME ValuesPointer AS A GALLERY PICTURE OF SAUSAGE-ROLL BEING GALLERY PI
 NumberPointer IS APPOINTED GALLERY PICTURE TO Number
 ```
 
-`GALLERY PICTURE TO <variable>` is an **expression** that resolves to a pointer aimed at `<variable>`. It is valid only as the `BEING` initial value of a pointer declaration, or as the value assigned to an existing pointer variable — a literal or a bare identifier is not accepted in either position, so a pointer can only ever be formed directly from a named variable, never copied or aliased from another pointer.
+`GALLERY PICTURE TO <variable>` is an **expression** that resolves to a pointer aimed at `<variable>`. It is valid as the `BEING` initial value of a pointer declaration, as the value assigned to an existing pointer variable, or as an argument to a function whose parameter is a pointer (see §13 Pointer Parameters and Return Values). A pointer variable may be given a pointer in three ways: by `GALLERY PICTURE TO <variable>`, by `NAUGHT`, or by another pointer with exactly the same pointee type (a pointer variable, the result of pointer arithmetic, or the result of a function that returns a pointer). A literal is not accepted. Copying a pointer in this way, like passing it to a function or returning it, makes a second pointer to the same target, so a write through either is seen through the other.
 
 - When `<variable>` is a scalar, the pointer refers to that variable directly, and its pointee type must exactly match the variable's own type — no numeric widening is permitted, since a write through the pointer must preserve the variable's real type.
 - When `<variable>` is an array (`A LITTLE LIST OF <type>`), the pointer decays to the array's first element, and its pointee type must exactly match the array's element type.

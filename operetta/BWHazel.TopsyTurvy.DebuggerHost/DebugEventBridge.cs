@@ -20,7 +20,7 @@ namespace BWHazel.TopsyTurvy.DebuggerHost;
 /// </para>
 /// <para>
 /// Constructed and subscribed explicitly from <see cref="DebugAdapterHost.RunAsync"/> rather than an automatic
-/// lifecycle hook, since sending a DAP event only needs <see cref="IResponseRouter.SendNotification(MediatR.IRequest)"/>
+/// lifecycle hook, since sending a DAP event only needs <see cref="IResponseRouter.SendNotification(MediatR.IRequest{MediatR.Unit})"/>
 /// underneath, which <c>JsonRpcServer</c> already implements directly.
 /// </para>
 /// </remarks>

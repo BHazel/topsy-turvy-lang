@@ -148,6 +148,32 @@ public class TopsyTurvyInterpreterPointerTests : TopsyTurvyInterpreterTestBase
     }
 
     /// <summary>
+    /// Tests that the <see cref="Interpreter.Execute"/> method makes a pointer copied from another pointer refer to the same variable, so a write through the copy is seen through the original.
+    /// </summary>
+    [Fact]
+    public void Execute_PointerCopiedFromPointer_SharesTarget()
+    {
+        string source = """
+            HARK! "Pointers"
+            PRAY WELCOME Number AS A PEER BEING 42
+            PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER BEING GALLERY PICTURE TO Number
+            PRAY WELCOME CopiedPointer AS A GALLERY PICTURE OF PEER BEING NumberPointer
+            VIEW FROM CopiedPointer IS APPOINTED 99
+            BEHOLD VIEW FROM NumberPointer
+            BEHOLD Number
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output.ShouldBe(["99", "99"]);
+    }
+
+    /// <summary>
     /// Tests that the <see cref="Interpreter.Execute"/> method writes through a pointer to an array element and updates the aliased element.
     /// </summary>
     [Fact]

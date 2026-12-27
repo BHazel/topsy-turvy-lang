@@ -813,7 +813,8 @@ public sealed class VisualGraphToAstConverter
                         termNode.SymbolIdentifierNodeName ?? string.Empty,
                         termNode.NodeLiteralType ?? LiteralType.String,
                         PlaceholderSpan,
-                        termNode.ArrayElementLiteralType)
+                        termNode.ArrayElementLiteralType,
+                        termNode.PointerPointeeLiteralType)
                     : null;
             })
             .OfType<TypedParameter>()];
@@ -825,6 +826,7 @@ public sealed class VisualGraphToAstConverter
             Parameters = parameters.AsReadOnly(),
             ReturnType = openerNode.NodeLiteralType,
             ReturnArrayElementType = openerNode.ArrayElementLiteralType,
+            ReturnPointeeType = openerNode.PointerPointeeLiteralType,
             Body = body,
             Span = PlaceholderSpan,
         };
@@ -928,7 +930,8 @@ public sealed class VisualGraphToAstConverter
                         termNode.SymbolIdentifierNodeName ?? string.Empty,
                         termNode.NodeLiteralType ?? LiteralType.String,
                         PlaceholderSpan,
-                        termNode.ArrayElementLiteralType)
+                        termNode.ArrayElementLiteralType,
+                        termNode.PointerPointeeLiteralType)
                     : null;
             })
             .OfType<TypedParameter>()];
@@ -940,6 +943,7 @@ public sealed class VisualGraphToAstConverter
             Parameters = parameters.Count > 0 ? parameters.AsReadOnly() : original.Parameters,
             ReturnType = visualNode.NodeLiteralType ?? original.ReturnType,
             ReturnArrayElementType = visualNode.ArrayElementLiteralType ?? original.ReturnArrayElementType,
+            ReturnPointeeType = visualNode.PointerPointeeLiteralType ?? original.ReturnPointeeType,
             Body = this.WalkFlowStatements(visualNode, visualNode.PairedCloserId, diagram),
             Span = PlaceholderSpan,
         };

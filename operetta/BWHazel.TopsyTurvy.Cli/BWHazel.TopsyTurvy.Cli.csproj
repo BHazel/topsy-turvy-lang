@@ -2,12 +2,12 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AssemblyName>operetta</AssemblyName>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <Version>0.9.0</Version>
+    <Version>0.10.0</Version>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
@@ -30,11 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="OmniSharp.Extensions.LanguageServer" Version="0.19.9" />
-    <PackageReference Include="Spectre.Console" Version="0.55.2" />
-    <PackageReference Include="Testably.Abstractions" Version="3.*" />
-    <PackageReference Include="Spectre.Console.Json" Version="0.55.2" />
-    <PackageReference Include="System.CommandLine" Version="2.0.8" />
+    <PackageReference Include="OmniSharp.Extensions.LanguageServer" Version="0.19.11" />
+    <PackageReference Include="Spectre.Console" Version="0.57.2" />
+    <PackageReference Include="Testably.Abstractions" Version="11.1.0" />
+    <PackageReference Include="Spectre.Console.Json" Version="0.57.2" />
+    <PackageReference Include="System.CommandLine" Version="3.0.0" />
   </ItemGroup>
 
 </Project>

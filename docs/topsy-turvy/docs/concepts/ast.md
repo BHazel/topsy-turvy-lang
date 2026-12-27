@@ -35,7 +35,7 @@ The concrete node types, grouped by their base class, are listed below.
 |`DereferenceAssignmentNode`|Dereference Assignment|Writes a new value through a pointer: `VIEW FROM <pointer> IS APPOINTED <value>`.|
 |`ExpressionCastNode`|Expression Cast|Casts an expression to a new type: `AS IT WERE` ... `AS A`.|
 |`ExpressionStatement`|Expression Statement|Wraps a standalone expression used as a statement, such as a discarded function call.|
-|`FunctionDefinitionNode`|Function Definition|Defines a named function with typed parameters, an optional return type and a body: `IT IS MY DUTY TO PERFORM` ... `MY DUTY IS DISCHARGED.`  Parameters are represented as `TypedParameter` records carrying the name, declared `LiteralType` and source span.  The optional `TO FIND <type>` clause sets `ReturnType` and a `null` return type indicates a void function.|
+|`FunctionDefinitionNode`|Function Definition|Defines a named function with typed parameters, an optional return type and a body: `IT IS MY DUTY TO PERFORM` ... `MY DUTY IS DISCHARGED.`  Parameters are represented as `TypedParameter` records carrying the name, declared `LiteralType`, source span and, for array and pointer parameters, the element or pointee type.  The optional `TO FIND <type>` clause sets `ReturnType`, with `ReturnArrayElementType` or `ReturnPointeeType` when it is an array or pointer, and a `null` return type indicates a void function.|
 |`GuardNode`|Guard|Evaluates a condition and, if falsy, executes an else block: `YEOMAN <condition> OTHERWISE, <block> UNDER ORDERS.`|
 |`ImportNode`|Import|Imports another `.topsy` file, making its functions available: `PRAY ADMIT`.|
 |`InputNode`|Input|Reads a line from standard input into a variable as a `YARN` (string): `PRAY TELL`.|
@@ -73,6 +73,8 @@ The concrete node types, grouped by their base class, are listed below.
 |`Name`|`string`|The parameter identifier.|
 |`Type`|`LiteralType`|The declared type.|
 |`Span`|`SourceSpan`|The source position of the parameter declaration.|
+|`ArrayElementType`|`LiteralType?`|The element type when `Type` is `Array`, otherwise `null`.|
+|`PointeeType`|`LiteralType?`|The pointee type when `Type` is `Pointer`, otherwise `null`.|
 
 `NamespaceDeclarationNode` and `RecogniseNode` both carry a `Path` property of type `IReadOnlyList<string>` containing the ordered namespace segments, regardless of whether the source used the long-hand `WITH DISTRICT` form or the short-hand `*` separator to write them.
 

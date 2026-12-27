@@ -133,10 +133,10 @@ public static class SignatureHelpBuilder
     {
         IReadOnlyList<TypedParameter> typedParameters = overload.TypedParameters ?? [];
         List<string> parameterLabels = [.. typedParameters
-            .Select(static parameter => $"{parameter.Name} AS A {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType)}")];
+            .Select(static parameter => $"{parameter.Name} AS A {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}")];
 
         string returnPart = overload.DeclaredType is LiteralType returnType
-            ? $" TO FIND {LiteralTypeNames.ToDisplayName(returnType, overload.DeclaredArrayElementType)}"
+            ? $" TO FIND {LiteralTypeNames.ToDisplayName(returnType, overload.DeclaredArrayElementType, overload.DeclaredPointeeType)}"
             : string.Empty;
 
         string label = $"{overload.Name}({string.Join(", ", parameterLabels)}){returnPart}";

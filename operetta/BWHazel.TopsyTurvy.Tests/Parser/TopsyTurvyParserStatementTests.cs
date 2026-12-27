@@ -457,6 +457,81 @@ public class TopsyTurvyParserStatementTests
     }
 
     /// <summary>
+    /// Tests that a function parameter declared <c>AS A GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="TypedParameter"/> with <see cref="LiteralType.Pointer"/> and the correct pointee type.
+    /// </summary>
+    [Fact]
+    public void Parse_FunctionDefinition_WithPointerParameter_SetsPointerTypeAndPointeeType()
+    {
+        string statements = """
+            IT IS MY DUTY TO PERFORM read UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER
+            MY DUTY IS DISCHARGED.
+            """;
+
+        FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
+
+        TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
+        parameter.Name.ShouldBe("target");
+        parameter.Type.ShouldBe(LiteralType.Pointer);
+        parameter.PointeeType.ShouldBe(LiteralType.Integer);
+        parameter.ArrayElementType.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a function declared <c>TO FIND GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="FunctionDefinitionNode"/> with <see cref="LiteralType.Pointer"/> and the correct return pointee type.
+    /// </summary>
+    [Fact]
+    public void Parse_FunctionDefinition_WithPointerReturnType_SetsReturnTypeAndPointeeType()
+    {
+        string statements = """
+            IT IS MY DUTY TO PERFORM locate UNDER NO OBLIGATION TO FIND GALLERY PICTURE OF YARN
+            MY DUTY IS DISCHARGED.
+            """;
+
+        FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
+
+        node.ReturnType.ShouldBe(LiteralType.Pointer);
+        node.ReturnPointeeType.ShouldBe(LiteralType.String);
+        node.ReturnArrayElementType.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a scalar-typed parameter leaves <see cref="TypedParameter.PointeeType"/> as <c>null</c>.
+    /// </summary>
+    [Fact]
+    public void Parse_FunctionDefinition_WithScalarParameter_LeavesPointeeTypeNull()
+    {
+        string statements = """
+            IT IS MY DUTY TO PERFORM greet UNDER THE TERMS OF name AS A YARN
+            MY DUTY IS DISCHARGED.
+            """;
+
+        FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
+
+        TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
+        parameter.PointeeType.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a function with a pointer parameter followed by another parameter produces a <see cref="FunctionDefinitionNode"/> with both <see cref="TypedParameter"/>s typed correctly.
+    /// </summary>
+    [Fact]
+    public void Parse_FunctionDefinition_WithPointerThenScalarParameter_SetsBothParameters()
+    {
+        string statements = """
+            IT IS MY DUTY TO PERFORM store UNDER THE TERMS OF target AS A GALLERY PICTURE OF PEER AND amount AS A PEER
+            MY DUTY IS DISCHARGED.
+            """;
+
+        FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
+
+        node.Parameters.Count.ShouldBe(2);
+        node.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
+        node.Parameters[0].PointeeType.ShouldBe(LiteralType.Integer);
+        node.Parameters[1].Type.ShouldBe(LiteralType.Integer);
+        node.Parameters[1].PointeeType.ShouldBeNull();
+    }
+
+    /// <summary>
     /// Tests that AND SO I FIND inside a function body produces a <see cref="ReturnNode"/> with a non-null value.
     /// </summary>
     [Fact]

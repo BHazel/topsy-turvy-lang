@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -302,6 +303,66 @@ public class ToolchainExportsTests
 
             status.ShouldBe(0);
             TestCallbackCapture.OutputLines.ShouldContain("Hello");
+        }
+        finally
+        {
+            NativeExportsTestSupport.DestroySession(session);
+        }
+    }
+
+    /// <summary>
+    /// Tests that a programme with array and pointer parameters analyses, executes and hovers through the native exports.
+    /// </summary>
+    [Fact]
+    public void ExecuteProgramme_WithArrayAndPointerParameters_ProducesExpectedOutput()
+    {
+        TestCallbackCapture.Reset();
+        nint session = NativeExportsTestSupport.CreateSession();
+        string source = """
+            HARK! "Arrays and Pointers"
+
+            PRINCIPALS
+            THE CURTAIN RISES.
+
+            IT IS MY DUTY TO PERFORM exchange UNDER THE TERMS OF left AS A GALLERY PICTURE OF PEER AND right AS A GALLERY PICTURE OF PEER
+              PRAY WELCOME held AS A PEER BEING VIEW FROM left
+              VIEW FROM left IS APPOINTED VIEW FROM right
+              VIEW FROM right IS APPOINTED held
+            MY DUTY IS DISCHARGED.
+
+            IT IS MY DUTY TO PERFORM total UNDER THE TERMS OF scores AS A LITTLE LIST OF PEER TO FIND PEER
+              PRAY WELCOME sum AS A PEER BEING 0
+              PRAY WELCOME position AS A PEER BEING 1
+              BY A LEGAL FICTION ASCENDING position UNTIL ALIKE position AND SUM OF RECKONING OF scores AND 1
+                sum IS APPOINTED SUM OF sum AND VICTIM position ON scores
+              THE TERM EXPIRES.
+              AND SO I FIND sum
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME Alpha AS A PEER BEING 1
+            PRAY WELCOME Beta AS A PEER BEING 2
+            SUMMON exchange WITH GALLERY PICTURE TO Alpha AND GALLERY PICTURE TO Beta IF YOU PLEASE.
+            BEHOLD Alpha
+            BEHOLD Beta
+
+            PRAY WELCOME Scores AS A LITTLE LIST OF PEER BEING 10 AND 20 AND 30 IF YOU PLEASE.
+            BEHOLD SUMMON total WITH Scores IF YOU PLEASE.
+
+            FINALE.
+            """;
+
+        try
+        {
+            AnalysisResult analysis = Analyse(session, source);
+            int status = Execute(session, source);
+            string[] lines = source.ReplaceLineEndings("\n").Split('\n');
+            int line = Array.FindIndex(lines, text => text.StartsWith("SUMMON exchange", StringComparison.Ordinal));
+            HoverResult hover = Hover(session, source, line, "SUMMON ".Length);
+
+            analysis.Diagnostics.ShouldBeEmpty();
+            status.ShouldBe(0);
+            TestCallbackCapture.OutputLines.ShouldBe(["2", "1", "60"]);
+            hover.MarkdownContent.ShouldNotBeNull().ShouldContain("GALLERY PICTURE OF PEER");
         }
         finally
         {

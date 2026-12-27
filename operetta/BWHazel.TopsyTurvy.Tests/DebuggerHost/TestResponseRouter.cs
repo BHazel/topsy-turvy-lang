@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
@@ -14,12 +15,12 @@ namespace BWHazel.TopsyTurvy.Tests.DebuggerHost;
 public sealed class TestResponseRouter : IResponseRouter
 {
     /// <summary>
-    /// Gets the notifications sent through <see cref="SendNotification(IRequest)"/>, in order.
+    /// Gets the notifications sent through <see cref="SendNotification(IRequest{Unit})"/>, in order.
     /// </summary>
-    public List<IRequest> Notifications { get; } = [];
+    public List<IRequest<Unit>> Notifications { get; } = [];
 
     /// <inheritdoc/>
-    public void SendNotification(IRequest notification) => this.Notifications.Add(notification);
+    public void SendNotification(IRequest<Unit> notification) => this.Notifications.Add(notification);
 
     /// <inheritdoc/>
     public void SendNotification(string method) => throw new NotSupportedException();
@@ -38,6 +39,6 @@ public sealed class TestResponseRouter : IResponseRouter
         throw new NotSupportedException();
 
     /// <inheritdoc/>
-    public bool TryGetRequest(long id, out string method, out TaskCompletionSource<JToken> pendingTask) =>
+    public bool TryGetRequest(object id, [NotNullWhen(true)] out string? method, [NotNullWhen(true)] out TaskCompletionSource<JToken>? pendingTask) =>
         throw new NotSupportedException();
 }

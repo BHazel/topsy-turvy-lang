@@ -264,7 +264,7 @@ public sealed class TopsyTurvyCodeGenerator
                         }
 
                         TypedParameter parameter = functionDefinition.Parameters[i];
-                        generatedCodeBuilder.Append($"{parameter.Name} AS A {this.TypeKeyword(parameter.Type, parameter.ArrayElementType)}");
+                        generatedCodeBuilder.Append($"{parameter.Name} AS A {this.TypeKeyword(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}");
                     }
                 }
                 else
@@ -274,7 +274,7 @@ public sealed class TopsyTurvyCodeGenerator
 
                 if (functionDefinition.ReturnType.HasValue)
                 {
-                    generatedCodeBuilder.Append($" TO FIND {this.TypeKeyword(functionDefinition.ReturnType.Value, functionDefinition.ReturnArrayElementType)}");
+                    generatedCodeBuilder.Append($" TO FIND {this.TypeKeyword(functionDefinition.ReturnType.Value, functionDefinition.ReturnArrayElementType, functionDefinition.ReturnPointeeType)}");
                 }
 
                 generatedCodeBuilder.AppendLine();
@@ -591,15 +591,28 @@ public sealed class TopsyTurvyCodeGenerator
 
     /// <summary>
     /// Returns the Topsy Turvy type keyword for the given <see cref="LiteralType"/>, including the element type
-    /// when the type is an array.
+    /// when the type is an array or the pointee type when it is a pointer.
     /// </summary>
     /// <param name="type">The type to convert.</param>
     /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
+    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
     /// <returns>The type keyword string.</returns>
-    private string TypeKeyword(LiteralType type, LiteralType? elementType) =>
-        type == LiteralType.Array && elementType is not null
-            ? $"{this.TypeKeyword(type)} {this.TypeKeyword(elementType.Value)}"
-            : this.TypeKeyword(type);
+    private string TypeKeyword(LiteralType type, LiteralType? elementType, LiteralType? pointeeType)
+    {
+        string typeKeyword = this.TypeKeyword(type);
+
+        if (type == LiteralType.Array && elementType is not null)
+        {
+            return $"{typeKeyword} {this.TypeKeyword(elementType.Value)}";
+        }
+
+        if (type == LiteralType.Pointer && pointeeType is not null)
+        {
+            return $"{typeKeyword} {this.TypeKeyword(pointeeType.Value)}";
+        }
+
+        return typeKeyword;
+    }
 
     /// <summary>
     /// Returns the Topsy Turvy type keyword for the given <see cref="LiteralType"/>.

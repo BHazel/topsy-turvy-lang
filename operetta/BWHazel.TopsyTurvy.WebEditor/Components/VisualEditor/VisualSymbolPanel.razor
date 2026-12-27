@@ -320,6 +320,12 @@
     private IJSRuntime JSRuntime { get; set; } = default!;
 
     /// <summary>
+    /// Gets or sets the logger for failed JavaScript calls.
+    /// </summary>
+    [Inject]
+    private ILogger<VisualSymbolPanel> Logger { get; set; } = default!;
+
+    /// <summary>
     /// Sets the width of the panel.
     /// </summary>
     /// <param name="width">The new width of the panel.</param>
@@ -366,6 +372,13 @@
     /// <returns>A task representing the asynchronous operation.</returns>
     private async Task ResizePanelAsync(double startX)
     {
-        await this.JSRuntime.InvokeVoidAsync("visualSymbolPanel.startResize", startX, this.panelWidth, DotNetObjectReference.Create(this));
+        try
+        {
+            await this.JSRuntime.InvokeVoidAsync("visualSymbolPanel.startResize", startX, this.panelWidth, DotNetObjectReference.Create(this));
+        }
+        catch (JSException exception)
+        {
+            this.Logger.LogWarning(exception, "The symbol panel could not be resized.");
+        }
     }
 }

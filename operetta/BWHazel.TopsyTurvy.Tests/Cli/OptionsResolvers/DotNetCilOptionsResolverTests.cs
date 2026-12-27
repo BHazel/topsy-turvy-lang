@@ -208,4 +208,101 @@ public class DotNetCilOptionsResolverTests
             File.Delete(sourcePath);
         }
     }
+
+    /// <summary>
+    /// Tests that <see cref="DotNetCilOptionsResolver.Apply"/> resolves each accepted <c>type</c> value to the matching <see cref="CilOutputKind"/>.
+    /// </summary>
+    /// <param name="value">The <c>type</c> value given.</param>
+    /// <param name="expected">The expected output kind.</param>
+    [Theory]
+    [InlineData("executable", CilOutputKind.Executable)]
+    [InlineData("exe", CilOutputKind.Executable)]
+    [InlineData("library", CilOutputKind.Library)]
+    [InlineData("lib", CilOutputKind.Library)]
+    [InlineData("LIB", CilOutputKind.Library)]
+    public void Apply_WithValidType_ReturnsMatchingOutputKind(string value, CilOutputKind expected)
+    {
+        DotNetCilOptionsResolver resolver = new();
+        CilTargetOptions baseOptions = new(new("prog", "prog.dll", CilOutputKind.Executable));
+
+        CilTargetOptions result = resolver.Apply(baseOptions, new Dictionary<string, string>
+            {
+                ["type"] = value
+            },
+            tiptoe: true);
+
+        result.EmitOptions.OutputKind.ShouldBe(expected);
+    }
+
+    /// <summary>
+    /// Tests that <see cref="DotNetCilOptionsResolver.Apply"/> throws a <see cref="ToolchainConfigException"/> for an unsupported <c>type</c> value.
+    /// </summary>
+    [Fact]
+    public void Apply_WithInvalidType_ThrowsToolchainConfigException()
+    {
+        DotNetCilOptionsResolver resolver = new();
+        CilTargetOptions baseOptions = new(new("prog", "prog.dll", CilOutputKind.Executable));
+
+        Should.Throw<ToolchainConfigException>(() => resolver.Apply(baseOptions, new Dictionary<string, string>
+            {
+                ["type"] = "bogus"
+            },
+            tiptoe: true));
+    }
+
+    /// <summary>
+    /// Tests that <see cref="DotNetCilOptionsResolver.Apply"/> keeps <see cref="CilOutputKind.IlSourceOnly"/> when <c>type</c> is given for <c>--emit</c>.
+    /// </summary>
+    [Fact]
+    public void Apply_WithTypeForIlSourceOnly_KeepsIlSourceOnly()
+    {
+        DotNetCilOptionsResolver resolver = new();
+        CilTargetOptions baseOptions = new(new("prog", string.Empty, CilOutputKind.IlSourceOnly));
+
+        CilTargetOptions result = resolver.Apply(baseOptions, new Dictionary<string, string>
+            {
+                ["type"] = "library"
+            },
+            tiptoe: true);
+
+        result.EmitOptions.OutputKind.ShouldBe(CilOutputKind.IlSourceOnly);
+    }
+
+    /// <summary>
+    /// Tests that <see cref="DotNetCilOptionsResolver.Apply"/> carries a valid <c>rootNamespace</c> value into <see cref="CilEmitOptions.RootNamespace"/>.
+    /// </summary>
+    [Fact]
+    public void Apply_WithValidRootNamespace_SetsRootNamespace()
+    {
+        DotNetCilOptionsResolver resolver = new();
+        CilTargetOptions baseOptions = new(new("prog", "prog.dll", CilOutputKind.Executable));
+
+        CilTargetOptions result = resolver.Apply(baseOptions, new Dictionary<string, string>
+            {
+                ["rootNamespace"] = "Mikado.Titipu"
+            },
+            tiptoe: true);
+
+        result.EmitOptions.RootNamespace.ShouldBe("Mikado.Titipu");
+    }
+
+    /// <summary>
+    /// Tests that <see cref="DotNetCilOptionsResolver.Apply"/> throws a <see cref="ToolchainConfigException"/> for a <c>rootNamespace</c> that is not a .NET namespace.
+    /// </summary>
+    /// <param name="value">The invalid namespace.</param>
+    [Theory]
+    [InlineData("1Bad")]
+    [InlineData("Mikado..Titipu")]
+    [InlineData("Mikado.Titipu*Town")]
+    public void Apply_WithInvalidRootNamespace_ThrowsToolchainConfigException(string value)
+    {
+        DotNetCilOptionsResolver resolver = new();
+        CilTargetOptions baseOptions = new(new("prog", "prog.dll", CilOutputKind.Executable));
+
+        Should.Throw<ToolchainConfigException>(() => resolver.Apply(baseOptions, new Dictionary<string, string>
+            {
+                ["rootNamespace"] = value
+            },
+            tiptoe: true));
+    }
 }

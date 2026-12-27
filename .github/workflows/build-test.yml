@@ -12,19 +12,21 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
-      - name: Install PowerShell
-        run: |
-          dotnet tool update -g powershell
-          echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
+      # - name: Install PowerShell
+      #   run: |
+      #     dotnet tool update -g powershell
+      #     echo "$HOME/.dotnet/tools" >> $GITHUB_PATH
       - name: Build Solution
         run: |
-          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental      
+          dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental -warnaserror
       - name: Install Playwright Browsers
+        working-directory: operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/.playwright
         run: |
-          pwsh operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net10.0/playwright.ps1 install chromium --with-deps
+          # pwsh operetta/BWHazel.TopsyTurvy.WebEditor.E2ETests/bin/Debug/net11.0/playwright.ps1 install chromium --with-deps
+          node/linux-x64/node package/cli.js install chromium --with-deps
       - name: Run Topsy Turvy Toolchain Unit Tests
         run: |
           dotnet test operetta/BWHazel.TopsyTurvy.Tests
@@ -52,7 +54,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
       - name: Setup Node.js
@@ -95,16 +97,30 @@ jobs:
         with:
           run: npm run test:integration
           working-directory: extensions/vscode/topsy-turvy
+  vim-plugin:
+    name: Vim Plugin
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+      - name: Install Vim
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y vim
+          vim --version | head -1
+      - name: Run Vim Tests
+        run: |
+          vim -Nu NONE -i NONE -es -S extensions/vim/tests/run.vim
   apple-app:
     name: Apple Platforms App
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
       - name: Install iOS Workload
@@ -116,13 +132,45 @@ jobs:
       - name: Build XCFramework
         run: |
           scripts/build-embedded-xcframework.sh
-      - name: Run Swift Smoke Tests
+      - name: Select iOS Simulator
+        id: simulator
         run: |
-          xcodebuild test \
+          udid="$(scripts/select-ios-simulator.sh)"
+          echo "udid=${udid}" >> "$GITHUB_OUTPUT"
+      - name: Boot iOS Simulator
+        run: |
+          xcrun simctl bootstatus '${{ steps.simulator.outputs.udid }}' -b
+      - name: Build App and Tests
+        run: |
+          xcodebuild build-for-testing \
+            -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
+            -scheme Theatre \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Run Swift Unit Tests
+        run: |
+          xcodebuild test-without-building \
             -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
             -scheme Theatre \
             -only-testing:TopsyTurvyToolchainTests \
-            -destination 'platform=iOS Simulator,name=iPhone 17'
+            -only-testing:TheatreTests \
+            -resultBundlePath "${RUNNER_TEMP}/test-results/unit.xcresult" \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Run Swift UI Tests
+        run: |
+          xcodebuild test-without-building \
+            -project apps/apple/TopsyTurvy/TopsyTurvy.xcodeproj \
+            -scheme Theatre \
+            -only-testing:TheatreUITests \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "${RUNNER_TEMP}/test-results/ui.xcresult" \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}'
+      - name: Upload Swift Test Results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: swift-test-results
+          path: ${{ runner.temp }}/test-results
+          if-no-files-found: ignore
   docs:
     name: Documentation
     runs-on: ubuntu-latest
@@ -132,7 +180,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
           cache: true
           cache-dependency-path: 'operetta/**/*.csproj'
       - name: Build Solution
@@ -152,6 +200,10 @@ jobs:
         working-directory: docs/topsy-turvy
         run: |
           npm ci
+      - name: Type Check Documentation
+        working-directory: docs/topsy-turvy
+        run: |
+          npm run typecheck
       - name: Generate API Documentation
         working-directory: docs/topsy-turvy
         run: |

@@ -35,6 +35,8 @@ When a variable is declared without an initial value, the environment initialise
 
 Arrays are stored as a `TopsyTurvyValue` with `LiteralType.Array`, whose `RawValue` holds a `List<TopsyTurvyValue>`.  Assignment copies the list reference rather than the list contents, so two array variables assigned to each other share the same underlying `List<TopsyTurvyValue>` instance: there is no copy-on-assign.
 
+A `TopsyTurvyValue` array also records its element type, because `LiteralType.Array` alone cannot say what the list holds.  The `TopsyTurvyValue.Array` factory requires it, so every array carries one, and the interpreter compares it when choosing between overloads (please see the Interpreter section below).
+
 #### Pointers
 
 Pointers are stored as a `TopsyTurvyValue` with `LiteralType.Pointer`, whose `RawValue` holds a `TopsyTurvyPointerTarget`.  This is a managed handle rather than a raw memory address.  `GALLERY PICTURE TO <variable>` creates one of three target variants depending on the pointed-at variable current type:
@@ -44,6 +46,10 @@ Pointers are stored as a `TopsyTurvyValue` with `LiteralType.Pointer`, whose `Ra
 * A **string element** target which re-reads the current string from the environment on every access rather than holding a copy, since strings are immutable CLR values rather than reference types.
 
 Pointing at an array or `YARN` decays the pointer to its first element or character respectively, enabling subsequent pointer arithmetic.  An unassigned pointer, declared without a `BEING` clause, is represented as `NAUGHT` rather than a pointer value with a `null` target.  Dereferencing or writing through it is a runtime error.
+
+Like an array, a pointer value records its pointee type, which the `TopsyTurvyValue.Pointer` factory requires.  A pointer to a `YARN` has the pointee type `STITCH`, and a pointer to an array has the array element type.
+
+A variable target holds a reference to the whole `TopsyTurvyEnvironment` that declares the variable, not only the variable itself, so a pointer returned from a function keeps that call environment, with all its locals and parameters, reachable until the pointer is dropped.  This is memory safe, as the .NET garbage collector frees the environment once nothing points to it, but a pointer to a small local can retain a large array declared beside it.  A function environment has no enclosing environment, so the retention stops at the function.
 
 #### Constants
 
@@ -121,7 +127,7 @@ Every `IT IS MY DUTY TO PERFORM` function, whether declared directly or contribu
 * Each namespace opened with `PRAY RECOGNISE`.
 * Then the global, non-namespaced, table.
 
-This is mirrored by the same tiered resolution the [Type Checker](./type-checker.md) during static type-checking.  A bare name matching more than one open namespace is a runtime error requiring a fully-qualified name to disambiguate.  A fully-qualified call, using either the `WITH DISTRICT` ... `WITH DUTY` long form or the `*` short form, is looked up directly by its qualified key and does not go through this tiered resolution.
+This is mirrored by the same tiered resolution the [Type Checker](./type-checker.md) during static type-checking.  Where a tier holds several functions of that name, the interpreter picks one by scoring each against the evaluated arguments, as described under Overload Resolution on the Type Checker page, comparing array element types and pointer pointee types as well as the argument types.  A bare name matching more than one open namespace is a runtime error requiring a fully-qualified name to disambiguate.  A fully-qualified call, using either the `WITH DISTRICT` ... `WITH DUTY` long form or the `*` short form, is looked up directly by its qualified key and does not go through this tiered resolution.
 
 At each of these tiers, the interpreter tries a Topsy Turvy function first and only consults the Standard Library or an admitted external function, resolved via a `BindingCatalogue`, if that same tier has no Topsy Turvy match.  A resolved external function is then invoked through an `ExternalFunctionInvoker`, which marshals arguments and return values between `TopsyTurvyValue` and the underlying .NET types.  The full mechanism, including how a function becomes bound in the first place, is described on the [Function Binding](./function-binding.md) page.
 
