@@ -167,6 +167,7 @@ These rules apply to all files under `operetta/BWHazel.TopsyTurvy.Tests/`.
   * **Class-level summaries: interpreter**: `{Category} tests for the <see cref="Interpreter"/> class.`
   * **Class-level summaries: parser**: `Tests for {form description} parsed by the <see cref="TopsyTurvyParser"/> class.`
 * **Theory Parameters:** All parameters on a `[Theory]` test method must have a corresponding `<param>` tag in the XML documentation.
+* **Assertions:** Use Shouldly (e.g. `result.ShouldBe(expected)`, `Should.Throw<T>(...)`); do not use xUnit `Assert`.
 * **Arrange / Act / Assert:** Separate each phase with a blank line. Do not put inline `//` comments inside test bodies; if the intent is unclear rewrite the XML summary to be more specific.
 * **Test Stubs and Helpers:** Each stub or helper class lives in its own file, is named with a `Test` prefix, e.g. `TestPrefixingPreProcessor`, and is declared `internal sealed`. Place it in the same subdirectory as the tests that use it.
 * **Superpower Combinators:** Call them directly as delegates using `new TextSpan("input")` from `Superpower.Model`; no direct `PackageReference` to Superpower is required in the test project as it is available transitively via the Parser project reference.
