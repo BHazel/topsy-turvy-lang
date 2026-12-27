@@ -14,6 +14,7 @@ All Topsy Turvy releases are listed below.  Select one to view the detailed rele
 
 ||Date|Release|Highlights|
 |-|-|-|-|
+|🔥🔮|[2026-12-27](./2026-12-27.md)|9|Array & Pointer Function Arguments and Return Types, .NET 11, UtopIR (Preview 5)|
 ||[2026-10-24](./2026-10-24)|8|Debugger, Vim/Neovim Plugin|
 |🔥🔮|[2026-08-05](./2026-08-05)|7|Standard Library and External Functions (Preview), UtopIR (Preview 4)|
 |🔮|[2026-07-18](./2026-07-18)|6|Namespaces, Pointers, UtopIR (Preview 3)|
