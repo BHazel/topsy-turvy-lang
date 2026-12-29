@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Runtime;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Runtime;
 
@@ -120,7 +121,7 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)], LiteralType.Integer);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)], new ScalarType(LiteralType.Integer));
 
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [arrayArgument], io);
 
@@ -139,7 +140,7 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")], LiteralType.Integer);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")], new ScalarType(LiteralType.Integer));
 
         Should.Throw<TopsyTurvyRuntimeException>(() => invoker.Invoke(descriptor, [arrayArgument], io));
     }

@@ -1,7 +1,6 @@
 using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.TypeSystem;
 
-namespace BWHazel.TopsyTurvy.TypeChecker;
+namespace BWHazel.TopsyTurvy.TypeSystem;
 
 /// <summary>
 /// Builds a <see cref="TopsyTurvyType"/> from the separate type fields of the current AST and bindings.
@@ -9,7 +8,7 @@ namespace BWHazel.TopsyTurvy.TypeChecker;
 /// <remarks>
 /// This is temporary: it will be removed once the AST and bindings carry a single type.
 /// </remarks>
-internal static class DeclaredTypes
+public static class DeclaredTypes
 {
     /// <summary>
     /// Builds a type from a kind and whatever it wraps.

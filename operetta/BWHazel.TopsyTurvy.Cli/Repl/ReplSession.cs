@@ -5,6 +5,7 @@ using BWHazel.TopsyTurvy.Analysis;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Parser;
 using BWHazel.TopsyTurvy.Runtime;
+using BWHazel.TopsyTurvy.TypeSystem;
 using Spectre.Console;
 
 namespace BWHazel.TopsyTurvy.Cli.Repl;
@@ -64,7 +65,7 @@ public sealed class ReplSession
         Interpreter interpreter = new(this.io, loadResult.Catalogue);
 
         // Set up THE PROPS as an empty array: no command-line arguments in the REPL.
-        this.sessionEnvironment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], LiteralType.String), isConstant: true);
+        this.sessionEnvironment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], new ScalarType(LiteralType.String)), isConstant: true);
         bool isMultiLineMode = false;
         if (isInteractive && !tiptoe)
         {

@@ -192,7 +192,7 @@ public sealed class TopsyTurvyPointerTarget
                 return;
             case TopsyTurvyPointerTargetKind.ArrayElement:
                 this.CheckArrayBounds(this.index, span);
-                this.elements![this.index] = value;
+                this.elements![this.index] = value.ConvertTo(this.elements[this.index].Type);
                 return;
             case TopsyTurvyPointerTargetKind.StringElement:
                 throw new TopsyTurvyRuntimeException(

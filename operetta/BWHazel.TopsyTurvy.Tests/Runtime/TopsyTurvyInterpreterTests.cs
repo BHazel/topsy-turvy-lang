@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Runtime;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Runtime;
 
@@ -305,7 +306,7 @@ public class TopsyTurvyInterpreterTests : TopsyTurvyInterpreterTestBase
 
         (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
         TopsyTurvyEnvironment session = TopsyTurvyEnvironment.CreateGlobal();
-        session.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], LiteralType.String), isConstant: true);
+        session.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], new ScalarType(LiteralType.String)), isConstant: true);
 
         interpreter.Execute(this.parser.Parse(declareSource), sessionEnvironment: session);
         DiagnosticCollection diagnostics = interpreter.Execute(this.parser.Parse(readSource), sessionEnvironment: session);
@@ -338,7 +339,7 @@ public class TopsyTurvyInterpreterTests : TopsyTurvyInterpreterTestBase
 
         (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
         TopsyTurvyEnvironment session = TopsyTurvyEnvironment.CreateGlobal();
-        session.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], LiteralType.String), isConstant: true);
+        session.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array([], new ScalarType(LiteralType.String)), isConstant: true);
 
         interpreter.Execute(this.parser.Parse(defineSource), sessionEnvironment: session);
         DiagnosticCollection diagnostics = interpreter.Execute(this.parser.Parse(callSource), sessionEnvironment: session);

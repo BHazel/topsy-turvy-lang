@@ -187,6 +187,7 @@ public sealed class TopsyTurvyEnvironment
     /// <param name="value">The new value.</param>
     /// <remarks>
     /// <para>
+    /// The new value is converted to the type of the value being replaced, so that a variable keeps its declared type.
     /// Variables can be assigned in the current environment or any enclosing environment.  If the variable is not found in the current environment,
     /// the enclosing chain is walked until the variable is found or the chain ends.
     /// </para>
@@ -206,7 +207,7 @@ public sealed class TopsyTurvyEnvironment
                 throw new TopsyTurvyRuntimeException($"'{name}' is CONSERVATIVE: it has been appointed and cannot be reassigned.");
             }
 
-            this.variables[name] = value;
+            this.variables[name] = value.ConvertTo(this.variables[name].Type);
             return;
         }
 

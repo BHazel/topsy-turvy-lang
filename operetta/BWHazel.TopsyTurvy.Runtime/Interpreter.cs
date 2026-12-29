@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,6 +9,7 @@ using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Parser;
 using BWHazel.TopsyTurvy.Sdk.Interop.IO;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Runtime;
 
@@ -195,7 +196,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             List<TopsyTurvyValue> commandLineArgElements = options?.CommandLineArguments is not null
                 ? [.. options.CommandLineArguments.Select(TopsyTurvyValue.String)]
                 : [];
-            environment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array(commandLineArgElements, LiteralType.String), isConstant: true);
+            environment.Declare(Keywords.SpecialNames.TheProps, TopsyTurvyValue.Array(commandLineArgElements, new ScalarType(LiteralType.String)), isConstant: true);
         }
 
         try
@@ -331,7 +332,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 this.openNamespaces.Add(string.Join('.', recognise.Path));
                 break;
             case ProgrammeReturnNode programmeReturnStatement:
-                throw new ProgrammeReturnSignalException((int)this.EvaluateExpression(programmeReturnStatement.Value, environment).RawValue!);
+                throw new ProgrammeReturnSignalException((int)ToLong(this.EvaluateExpression(programmeReturnStatement.Value, environment)));
             case ReturnNode returnStatement:
                 throw new ReturnSignalException(returnStatement.Value != null ? this.EvaluateExpression(returnStatement.Value, environment) : null);
             case ThrowNode throwStatement:
@@ -389,7 +390,8 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             ? this.EvaluateExpression(node.InitialValue, environment)
             : GetDefaultValue(node.Type);
 
-        environment.Declare(node.Name, value, isConstant: node.IsConstant);
+        TopsyTurvyType declaredType = DeclaredTypes.From(node.Type, elementType: null, pointeeType: null);
+        environment.Declare(node.Name, value.ConvertTo(declaredType), isConstant: node.IsConstant);
     }
 
     /// <summary>
@@ -425,11 +427,12 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 node.Span);
         }
 
+        TopsyTurvyType elementType = DeclaredTypes.From(node.ElementType, elementType: null, pointeeType: null);
         List<TopsyTurvyValue> elements = size.HasValue
             ? [.. Enumerable.Repeat(GetDefaultValue(node.ElementType), (int)size.Value)]
-            : [.. node.InitialValues.Select(expression => this.EvaluateExpression(expression, environment))];
+            : [.. node.InitialValues.Select(expression => this.EvaluateExpression(expression, environment).ConvertTo(elementType))];
 
-        environment.Declare(node.Name, TopsyTurvyValue.Array(elements, node.ElementType), isConstant: node.IsConstant);
+        environment.Declare(node.Name, TopsyTurvyValue.Array(elements, elementType), isConstant: node.IsConstant);
     }
 
     /// <summary>
@@ -452,7 +455,8 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             ? this.EvaluateExpression(node.InitialValue, environment)
             : TopsyTurvyValue.Null();
 
-        environment.Declare(node.Name, value, isConstant: node.IsConstant);
+        PointerType declaredType = new(DeclaredTypes.From(node.PointeeType, elementType: null, pointeeType: null));
+        environment.Declare(node.Name, value.ConvertTo(declaredType), isConstant: node.IsConstant);
     }
 
     /// <summary>
@@ -480,7 +484,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 node.Span);
         }
 
-        elements[index - 1] = this.EvaluateExpression(node.Value, environment);
+        elements[index - 1] = this.EvaluateExpression(node.Value, environment).ConvertTo(elements[index - 1].Type);
     }
 
     /// <summary>
@@ -499,10 +503,10 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue indexValue = this.EvaluateExpression(indexExpression, environment);
-        if (indexValue.LiteralType != LiteralType.Integer)
+        if (!IsIntegerType(indexValue))
         {
             throw new TopsyTurvyRuntimeException(
-                $"Array index must be a PEER (integer), got {indexValue.LiteralType}.",
+                $"Array index must be an integer type, got {indexValue.LiteralType}.",
                 span);
         }
 
@@ -514,7 +518,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        int index = (int)indexValue.RawValue!;
+        long index = ToLong(indexValue);
         List<TopsyTurvyValue> elements = (List<TopsyTurvyValue>)arrayValue.RawValue!;
 
         if (index < 1 || index > elements.Count)
@@ -524,7 +528,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        return (index, elements);
+        return ((int)index, elements);
     }
 
     /// <summary>
@@ -772,12 +776,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 return;
             }
 
-            int step = node.Step is not null
-                ? (int)this.EvaluateExpression(node.Step, environment).RawValue!
-                : 1;
-
-            TopsyTurvyValue current = environment.Get(loopVariable);
-            environment.Assign(loopVariable, TopsyTurvyValue.Integer((int)current.RawValue! + step));
+            this.StepLoopVariable(node, loopVariable, direction: 1, environment);
         }
     }
 
@@ -797,12 +796,25 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 return;
             }
 
-            int step = node.Step is not null
-                ? (int)this.EvaluateExpression(node.Step, environment).RawValue!
-                : 1;
-            TopsyTurvyValue current = environment.Get(loopVariable);
-            environment.Assign(loopVariable, TopsyTurvyValue.Integer((int)current.RawValue! - step));
+            this.StepLoopVariable(node, loopVariable, direction: -1, environment);
         }
+    }
+
+    /// <summary>
+    /// Moves the variable of a counted loop on by one step, keeping its type.
+    /// </summary>
+    /// <param name="node">The loop node.</param>
+    /// <param name="loopVariable">The name of the loop variable.</param>
+    /// <param name="direction">1 to count upwards, or -1 to count downwards.</param>
+    /// <param name="environment">The environment.</param>
+    private void StepLoopVariable(LoopNode node, string loopVariable, int direction, TopsyTurvyEnvironment environment)
+    {
+        long step = node.Step is not null
+            ? ToLong(this.EvaluateExpression(node.Step, environment))
+            : 1;
+
+        TopsyTurvyValue current = environment.Get(loopVariable);
+        environment.Assign(loopVariable, CreateIntegerFromLong(current.LiteralType, ToLong(current) + (step * direction)));
     }
 
     /// <summary>
@@ -1040,7 +1052,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="span">The source span of the operation, used in error messages.</param>
     /// <param name="environment">The environment.</param>
     /// <returns>A tuple of the validated 1-based index and the string value.</returns>
-    /// <exception cref="TopsyTurvyRuntimeException">Thrown when the index is not a <c>PEER</c> or is out of range.</exception>
+    /// <exception cref="TopsyTurvyRuntimeException">Thrown when the index is not an integer or is out of range.</exception>
     private (int Index, string Value) ResolveStringCharacter(
         Expression indexExpression,
         string yarnName,
@@ -1048,15 +1060,15 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue indexValue = this.EvaluateExpression(indexExpression, environment);
-        if (indexValue.LiteralType != LiteralType.Integer)
+        if (!IsIntegerType(indexValue))
         {
             throw new TopsyTurvyRuntimeException(
-                $"YARN index must be a PEER (integer), got {indexValue.LiteralType}.",
+                $"YARN index must be an integer type, got {indexValue.LiteralType}.",
                 span);
         }
 
         string targetString = (string)environment.Get(yarnName).RawValue!;
-        int index = (int)indexValue.RawValue!;
+        long index = ToLong(indexValue);
         if (index < 1 || index > targetString.Length)
         {
             throw new TopsyTurvyRuntimeException(
@@ -1064,7 +1076,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        return (index, targetString);
+        return ((int)index, targetString);
     }
 
     /// <summary>
@@ -1103,8 +1115,8 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// When the named variable is an array, the pointer refers to the first element, and when it is a <c>YARN</c>,
     /// the pointer refers to the first character; both enable subsequent pointer arithmetic.  For any other type,
     /// the pointer refers to the variable directly.  The returned pointer records its pointee type: the array
-    /// element type for an array, <see cref="LiteralType.Char"/> for a <c>YARN</c>, and otherwise the type of the
-    /// variable current value.
+    /// element type for an array, <see cref="LiteralType.Char"/> for a <c>YARN</c>, and otherwise the declared type
+    /// of the variable.
     /// </remarks>
     /// <param name="node">The address-of node.</param>
     /// <param name="environment">The environment.</param>
@@ -1119,14 +1131,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             _ => TopsyTurvyPointerTarget.ForVariable(environment, node.VariableName)
         };
 
-        LiteralType pointeeType = targetValue.LiteralType switch
-        {
-            LiteralType.Array => targetValue.ArrayElementType!.Value,
-            LiteralType.String => LiteralType.Char,
-            _ => targetValue.LiteralType
-        };
-
-        return TopsyTurvyValue.Pointer(target, pointeeType);
+        return TopsyTurvyValue.Pointer(target, TypeRules.GetPointeeTypeForTarget(targetValue.Type));
     }
 
     /// <summary>
@@ -1165,6 +1170,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private static TopsyTurvyValue EvaluateLiteral(LiteralNode node) => node.Type switch
     {
         LiteralType.Integer => TopsyTurvyValue.Integer((int)node.Value!),
+        LiteralType.Long => TopsyTurvyValue.Long((long)node.Value!),
         LiteralType.Double => TopsyTurvyValue.Double((double)node.Value!),
         LiteralType.String => TopsyTurvyValue.String((string)node.Value!),
         LiteralType.Char => TopsyTurvyValue.Char((char)node.Value!),
@@ -1222,6 +1228,17 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             default:
                 TopsyTurvyValue left = this.EvaluateExpression(node.Arguments[0], environment);
                 TopsyTurvyValue right = this.EvaluateExpression(node.Arguments[1], environment);
+                object? leftLiteral = NumericLiteralValue(node.Arguments[0]);
+                object? rightLiteral = NumericLiteralValue(node.Arguments[1]);
+                if (leftLiteral is not null && rightLiteral is null)
+                {
+                    left = left.ConvertTo(TypeRules.GetLiteralOperandType(leftLiteral, left.Type, right.Type));
+                }
+                else if (rightLiteral is not null && leftLiteral is null)
+                {
+                    right = right.ConvertTo(TypeRules.GetLiteralOperandType(rightLiteral, right.Type, left.Type));
+                }
+
                 return this.EvaluateBinaryOperator(node.Operator, left, right, node.Span);
         }
     }
@@ -1334,7 +1351,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             return TopsyTurvyValue.Single((float)floatingPointOperation(ToDouble(leftOperand), ToDouble(rightOperand)));
         }
 
-        LiteralType resultType = GetWidestIntegerType(leftOperand.LiteralType, rightOperand.LiteralType);
+        LiteralType resultType = ((ScalarType)TypeRules.WiderOf(leftOperand.Type, rightOperand.Type)).Kind;
         long result = integerOperation(ToLong(leftOperand), ToLong(rightOperand));
         return CreateIntegerFromLong(resultType, result);
     }
@@ -1374,7 +1391,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
 
         TopsyTurvyPointerTarget target = (TopsyTurvyPointerTarget)pointerOperand.RawValue!;
         long offset = ToLong(offsetOperand) * offsetSign;
-        return TopsyTurvyValue.Pointer(target.WithOffset(offset, span), pointerOperand.PointeeType!.Value);
+        return TopsyTurvyValue.Pointer(target.WithOffset(offset, span), ((PointerType)pointerOperand.Type).Pointee);
     }
 
     /// <summary>
@@ -1425,7 +1442,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             throw new TopsyTurvyRuntimeException("Division by zero in QUOTIENT OF.", span);
         }
 
-        LiteralType resultType = GetWidestIntegerType(leftOperand.LiteralType, rightOperand.LiteralType);
+        LiteralType resultType = ((ScalarType)TypeRules.WiderOf(leftOperand.Type, rightOperand.Type)).Kind;
         return CreateIntegerFromLong(resultType, ToLong(leftOperand) / divisorLong);
     }
 
@@ -1452,7 +1469,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             throw new TopsyTurvyRuntimeException("Division by zero in REMAINDER OF.", span);
         }
 
-        LiteralType resultType = GetWidestIntegerType(leftOperand.LiteralType, rightOperand.LiteralType);
+        LiteralType resultType = ((ScalarType)TypeRules.WiderOf(leftOperand.Type, rightOperand.Type)).Kind;
         return CreateIntegerFromLong(resultType, ToLong(leftOperand) % divisor);
     }
 
@@ -1486,7 +1503,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        LiteralType resultType = GetWidestIntegerType(leftOperand.LiteralType, rightOperand.LiteralType);
+        LiteralType resultType = ((ScalarType)TypeRules.WiderOf(leftOperand.Type, rightOperand.Type)).Kind;
         return CreateIntegerFromLong(resultType, operation(ToLong(leftOperand), ToLong(rightOperand)));
     }
 
@@ -1522,7 +1539,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="rightOperand">The right operand.</param>
     /// <param name="selectIsGreater">If <c>true</c>, selects the greater operand, otherwise selects the lesser operand.</param>
     /// <param name="span">The source span of the operation.</param>
-    /// <returns>The selected operand.</returns>
+    /// <returns>The selected operand, converted to the wider of the two operand types.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the operands are not numeric.</exception>
     private static TopsyTurvyValue SelectValue(TopsyTurvyValue leftOperand, TopsyTurvyValue rightOperand, bool selectIsGreater, SourceSpan span)
     {
@@ -1534,11 +1551,13 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         }
 
         int comparison = CompareNumeric(leftOperand, rightOperand, span);
-        return (selectIsGreater
+        TopsyTurvyValue selected = (selectIsGreater
             ? comparison >= 0
             : comparison <= 0)
                 ? leftOperand
                 : rightOperand;
+
+        return selected.ConvertTo(TypeRules.WiderOf(leftOperand.Type, rightOperand.Type));
     }
 
     /// <summary>
@@ -1670,11 +1689,16 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 node.Span);
         }
 
-        List<TopsyTurvyValue> arguments = [.. node.Arguments
-            .Skip(1)
-            .Select(argument => EvaluateExpression(argument, environment))];
+        List<TopsyTurvyValue> arguments = [];
+        List<OverloadArgument> argumentTypes = [];
+        foreach (Expression argument in node.Arguments.Skip(1))
+        {
+            TopsyTurvyValue value = this.EvaluateExpression(argument, environment);
+            arguments.Add(value);
+            argumentTypes.Add(new(value.Type, NumericLiteralValue(argument)));
+        }
 
-        return this.EvaluateFunctionCall(functionIdentifier.Name, arguments, environment, node.Span);
+        return this.EvaluateFunctionCall(functionIdentifier.Name, arguments, argumentTypes, node.Span);
     }
 
     /// <summary>
@@ -1682,21 +1706,18 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// </summary>
     /// <param name="functionName">The name of the function to call, either bare or namespace-qualified.</param>
     /// <param name="arguments">The list of arguments to pass to the function.</param>
-    /// <param name="callingEnvironment">The environment from which the function is called.</param>
+    /// <param name="argumentTypes">The type and any literal value of each argument, used to choose the overload.</param>
     /// <param name="span">The source span of the function call.</param>
     /// <returns>A <see cref="TopsyTurvyValue"/> representing the result of the function call.</returns>
     /// <remarks>
-    /// Overload resolution describes each candidate parameter as its type plus an array element type and a pointer
-    /// pointee type.  A Topsy Turvy function supplies all three from its <see cref="TypedParameter"/>.  An external
-    /// function has no pointee type to supply, so that slot is always <c>null</c> for it: a bound parameter can be a
-    /// scalar or an array, but not a pointer, because the CLR type map used when scanning a binding class leaves
-    /// pointer types unmapped.
+    /// Each argument is converted to the type of its parameter, and the result of a Topsy Turvy function to its
+    /// declared return type.
     /// </remarks>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the function call is invalid.</exception>
     private TopsyTurvyValue EvaluateFunctionCall(
         string functionName,
         List<TopsyTurvyValue> arguments,
-        TopsyTurvyEnvironment callingEnvironment,
+        IReadOnlyList<OverloadArgument> argumentTypes,
         SourceSpan span)
     {
         FunctionResolution resolution = this.ResolveFunction(functionName, span);
@@ -1705,24 +1726,29 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             BoundFunctionDescriptor externalFunction = ResolveOverload(
                 functionName,
                 externalCandidates,
-                static candidate => [.. candidate.Parameters.Select(static parameter => (parameter.Type, parameter.ArrayElementType, (LiteralType?)null))],
-                arguments,
+                static candidate => [.. candidate.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, pointeeType: null))],
+                argumentTypes,
                 span);
 
-            return this.externalFunctions.Invoke(externalFunction, arguments, this.io) ?? TopsyTurvyValue.Null();
+            List<TopsyTurvyValue> externalArguments = [.. arguments.Select((argument, index) =>
+                argument.ConvertTo(DeclaredTypes.From(externalFunction.Parameters[index].Type, externalFunction.Parameters[index].ArrayElementType, pointeeType: null)))];
+
+            return this.externalFunctions.Invoke(externalFunction, externalArguments, this.io) ?? TopsyTurvyValue.Null();
         }
 
         FunctionDefinitionNode function = ResolveOverload(
             functionName,
             resolution.UserFunctions!,
-            static candidate => [.. candidate.Parameters.Select(static parameter => (parameter.Type, parameter.ArrayElementType, parameter.PointeeType))],
-            arguments,
+            static candidate => [.. candidate.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType))],
+            argumentTypes,
             span);
 
         TopsyTurvyEnvironment scope = TopsyTurvyEnvironment.CreateFunctionEnvironment();
         for (int i = 0; i < function.Parameters.Count; i++)
         {
-            scope.Declare(function.Parameters[i].Name, arguments[i]);
+            TypedParameter parameter = function.Parameters[i];
+            TopsyTurvyType parameterType = DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType);
+            scope.Declare(parameter.Name, arguments[i].ConvertTo(parameterType));
         }
 
         string? callerNamespace = this.currentExecutionNamespace;
@@ -1746,7 +1772,10 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             this.executionObserver?.OnFunctionExit(functionName);
         }
 
-        return returnValue;
+        TopsyTurvyType returnType = DeclaredTypes.FromReturn(function.ReturnType, function.ReturnArrayElementType, function.ReturnPointeeType);
+        return returnType is VoidType
+            ? returnValue
+            : returnValue.ConvertTo(returnType);
     }
 
     /// <summary>
@@ -1855,190 +1884,57 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     }
 
     /// <summary>
-    /// Picks the specific overload within a resolved overload set that matches a call actual argument values.
+    /// Picks the specific overload within a resolved overload set that matches the arguments of a call.
     /// </summary>
     /// <typeparam name="T">The overload candidate type: <see cref="FunctionDefinitionNode"/> or <see cref="BoundFunctionDescriptor"/>.</typeparam>
     /// <param name="functionName">The called function name, for diagnostics.</param>
     /// <param name="candidates">The overload set resolved for that name, at whichever namespace tier matched.</param>
-    /// <param name="parameterTypesSelector">Extracts the declared parameter types for a candidate, in order, each paired with its array element type and pointee type (<c>null</c> for a parameter that is not an array or pointer respectively).</param>
-    /// <param name="arguments">The call evaluated argument values, in order.</param>
+    /// <param name="parameterTypes">Gets the declared parameter types of a candidate, in order.</param>
+    /// <param name="arguments">The type and any literal value of each argument, in order.</param>
     /// <param name="span">The call source span, used for diagnostics.</param>
     /// <returns>The single best-matching candidate.</returns>
     /// <remarks>
-    /// Unlike the type checker, every argument here already has a concrete runtime
-    /// <see cref="LiteralType"/>, so there is no analogue of an unresolvable static type to skip over. A
-    /// programme that type-checked successfully is only ever expected to reach here with exactly one
-    /// candidate accepting the arguments; a genuinely ambiguous or unmatched call can still occur when the
-    /// interpreter is driven directly without type-checking first, which is why this reports an ordinary
-    /// <see cref="TopsyTurvyRuntimeException"/> rather than an internal assertion.
+    /// The choice is made by <see cref="OverloadResolver"/>, as in the type checker.  An unmatched or ambiguous call
+    /// can occur when the interpreter is run without type-checking first.
     /// </remarks>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when no candidate arity matches, no candidate parameter types accept the arguments, or two or more candidates match equally well.</exception>
     private static T ResolveOverload<T>(
         string functionName,
         IReadOnlyList<T> candidates,
-        Func<T, IReadOnlyList<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)>> parameterTypesSelector,
-        IReadOnlyList<TopsyTurvyValue> arguments,
+        Func<T, IReadOnlyList<TopsyTurvyType>> parameterTypes,
+        IReadOnlyList<OverloadArgument> arguments,
         SourceSpan span)
         where T : class
     {
-        List<T> arityMatches = [.. candidates.Where(candidate => parameterTypesSelector(candidate).Count == arguments.Count)];
-        if (arityMatches.Count == 0)
+        OverloadResolution<T> resolution = OverloadResolver.Resolve(candidates, parameterTypes, arguments);
+        if (resolution.ArityMatches.Count == 0)
         {
-            string arities = string.Join(" or ", candidates.Select(candidate => parameterTypesSelector(candidate).Count).Distinct().OrderBy(count => count));
+            string arities = string.Join(" or ", candidates.Select(candidate => parameterTypes(candidate).Count).Distinct().OrderBy(count => count));
             throw new TopsyTurvyRuntimeException(
                 $"Function '{functionName}' expects {arities} argument(s), got {arguments.Count}.",
                 span);
         }
 
-        T? bestMatch = null;
-        int bestMatchScore = int.MaxValue;
-        bool bestMatchIsAmbiguous = false;
-        foreach (T candidate in arityMatches)
-        {
-            int? candidateScore = ScoreOverload(parameterTypesSelector(candidate), arguments);
-            if (candidateScore is null)
-            {
-                continue;
-            }
-
-            if (bestMatch is null || candidateScore < bestMatchScore)
-            {
-                bestMatch = candidate;
-                bestMatchScore = candidateScore.Value;
-                bestMatchIsAmbiguous = false;
-            }
-            else if (candidateScore == bestMatchScore)
-            {
-                bestMatchIsAmbiguous = true;
-            }
-        }
-
-        if (bestMatch is null)
-        {
-            throw new TopsyTurvyRuntimeException($"No overload of function '{functionName}' matches the given argument types.", span);
-        }
-
-        if (bestMatchIsAmbiguous)
+        if (resolution.Outcome == OverloadOutcome.Ambiguous)
         {
             throw new TopsyTurvyRuntimeException(
-                $"Call to function '{functionName}' is ambiguous between {arityMatches.Count} overloads.",
+                $"Call to function '{functionName}' is ambiguous between {resolution.ArityMatches.Count} overloads.",
                 span);
         }
 
-        return bestMatch;
+        return resolution.Match
+            ?? throw new TopsyTurvyRuntimeException($"No overload of function '{functionName}' matches the given argument types.", span);
     }
 
     /// <summary>
-    /// Scores how well a candidate overload parameter types match the already-evaluated argument values of a call.
+    /// Gets the value of an expression which is written as a numeric literal.
     /// </summary>
-    /// <param name="parameterTypes">The declared parameter types of the candidate, each with its array element type, already known to match the argument count of the call.</param>
-    /// <param name="arguments">The evaluated argument values of the call, in order.</param>
-    /// <returns>
-    /// The total widening distance across all parameters, zero for an exact match, or <c>null</c> if any
-    /// parameter rejects its argument outright.
-    /// </returns>
-    /// <remarks>
-    /// An array argument is rejected unless its element type equals the parameter element type exactly, and a
-    /// pointer argument unless its pointee type equals the parameter pointee type exactly.  Every array and
-    /// pointer value carries that type, so there is no unknown case.  A <c>NAUGHT</c> argument is accepted by a
-    /// <c>YARN</c>, array or pointer parameter at no cost, matching the type checker, which allows <c>NAUGHT</c>
-    /// for exactly those three types.
-    /// </remarks>
-    private static int? ScoreOverload(IReadOnlyList<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)> parameterTypes, IReadOnlyList<TopsyTurvyValue> arguments)
-    {
-        int score = 0;
-        for (int i = 0; i < parameterTypes.Count; i++)
-        {
-            LiteralType parameterType = parameterTypes[i].Type;
-            LiteralType argumentType = arguments[i].LiteralType;
-            if (parameterType == argumentType)
-            {
-                if (parameterType == LiteralType.Array && parameterTypes[i].ElementType != arguments[i].ArrayElementType)
-                {
-                    return null;
-                }
-
-                if (parameterType == LiteralType.Pointer && parameterTypes[i].PointeeType != arguments[i].PointeeType)
-                {
-                    return null;
-                }
-
-                continue;
-            }
-
-            if (argumentType == LiteralType.Null && parameterType is LiteralType.String or LiteralType.Array or LiteralType.Pointer)
-            {
-                continue;
-            }
-
-            if (!IsAssignableFrom(parameterType, argumentType))
-            {
-                return null;
-            }
-
-            score += Math.Abs(IndexOfNumericWidening(argumentType) - IndexOfNumericWidening(parameterType));
-        }
-
-        return score;
-    }
-
-    /// <summary>
-    /// Determines whether an argument of the given runtime type may be passed to a parameter of the given
-    /// declared type, allowing numeric widening.
-    /// </summary>
-    /// <param name="parameterType">The declared parameter type of the candidate.</param>
-    /// <param name="argumentType">The runtime type of the argument.</param>
-    /// <returns><c>true</c> if the argument may be passed to the parameter, otherwise <c>false</c>.</returns>
-    private static bool IsAssignableFrom(LiteralType parameterType, LiteralType argumentType)
-    {
-        if (parameterType == argumentType)
-        {
-            return true;
-        }
-
-        int parameterIndex = IndexOfNumericWidening(parameterType);
-        int argumentIndex = IndexOfNumericWidening(argumentType);
-        return parameterIndex != int.MaxValue && argumentIndex != int.MaxValue && parameterIndex <= argumentIndex;
-    }
-
-    /// <summary>
-    /// Defines the order of numeric types for widening conversions, from widest to narrowest.
-    /// </summary>
-    /// <remarks>
-    /// Duplicated from the same table in <see cref="ExternalFunctionInvoker"/> and the type checker, following
-    /// the established convention of this codebase for per-layer logic like this.
-    /// </remarks>
-    private static readonly LiteralType[] NumericWideningOrder =
-    [
-        LiteralType.Double,
-        LiteralType.Single,
-        LiteralType.UnsignedLong,
-        LiteralType.Long,
-        LiteralType.UnsignedInteger,
-        LiteralType.Integer,
-        LiteralType.UnsignedShort,
-        LiteralType.Short,
-        LiteralType.Byte,
-        LiteralType.SignedByte,
-    ];
-
-    /// <summary>
-    /// Returns the index of a numeric type in the widening order defined by <see cref="NumericWideningOrder"/>.
-    /// </summary>
-    /// <param name="type">The numeric type.</param>
-    /// <returns>The index of the type in the widening order, or <see cref="int.MaxValue"/> if it is not a numeric type.</returns>
-    private static int IndexOfNumericWidening(LiteralType type)
-    {
-        for (int i = 0; i < NumericWideningOrder.Length; i++)
-        {
-            if (NumericWideningOrder[i] == type)
-            {
-                return i;
-            }
-        }
-
-        return int.MaxValue;
-    }
+    /// <param name="expression">The expression.</param>
+    /// <returns>The literal value, or <c>null</c> if the expression is not a numeric literal.</returns>
+    private static object? NumericLiteralValue(Expression expression) =>
+        expression is LiteralNode { Value: int or long or double } literal
+            ? literal.Value
+            : null;
 
     /// <summary>
     /// Determines whether a switch case matches the given value.
@@ -2053,15 +1949,28 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             return value.LiteralType == LiteralType.Null;
         }
 
-        return literal switch
+        TopsyTurvyValue? caseValue = literal switch
         {
-            int integerLiteral => value.LiteralType == LiteralType.Integer && (int)value.RawValue! == integerLiteral,
-            double doubleLiteral => value.LiteralType == LiteralType.Double && (double)value.RawValue! == doubleLiteral,
-            string stringLiteral => value.LiteralType == LiteralType.String && string.Equals((string)value.RawValue!, stringLiteral, StringComparison.Ordinal),
-            char charLiteral => value.LiteralType == LiteralType.Char && (char)value.RawValue! == charLiteral,
-            bool boolLiteral => value.LiteralType == LiteralType.Boolean && (bool)value.RawValue! == boolLiteral,
-            _ => false
+            int integerLiteral => TopsyTurvyValue.Integer(integerLiteral),
+            long longLiteral => TopsyTurvyValue.Long(longLiteral),
+            double doubleLiteral => TopsyTurvyValue.Double(doubleLiteral),
+            string stringLiteral => TopsyTurvyValue.String(stringLiteral),
+            char charLiteral => TopsyTurvyValue.Char(charLiteral),
+            bool boolLiteral => TopsyTurvyValue.Boolean(boolLiteral),
+            _ => null
         };
+
+        if (caseValue is null || value.LiteralType == LiteralType.Null)
+        {
+            return false;
+        }
+
+        if (TypeRules.CheckNumericLiteral(literal, value.Type) == NumericLiteralFit.Fits)
+        {
+            caseValue = caseValue.ConvertTo(value.Type);
+        }
+
+        return value.LiteralType == caseValue.LiteralType && AreEqual(value, caseValue);
     }
 
     /// <summary>
@@ -2160,41 +2069,6 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         LiteralType.UnsignedShort => (long)(ushort)value.RawValue!,
         LiteralType.Byte => (long)(byte)value.RawValue!,
         _ => throw new InvalidOperationException("Value is not an integer type.")
-    };
-
-    /// <summary>
-    /// Returns the wider of two integer-family <see cref="LiteralType"/> values according to the arithmetic widening hierarchy.
-    /// </summary>
-    /// <remarks>
-    /// The widening rank from widest to narrowest is outlined in <see cref="LiteralType"/>.
-    /// </remarks>
-    /// <param name="a">The first integer type.</param>
-    /// <param name="b">The second integer type.</param>
-    /// <returns>The wider of the two types.</returns>
-    private static LiteralType GetWidestIntegerType(LiteralType a, LiteralType b) =>
-        IntegerTypeRank(a) >= IntegerTypeRank(b) ? a : b;
-
-    /// <summary>
-    /// Returns the widening rank of an integer <see cref="LiteralType"/>, with higher values indicating a wider type.
-    /// </summary>
-    /// <remarks>
-    /// The full ordering is outlined in <see cref="LiteralType"/>.  Non-integer types fall back to the rank of
-    /// <see cref="LiteralType.Integer"/> so that <see cref="GetWidestIntegerType"/> degrades gracefully if
-    /// called with a non-integer type.
-    /// </remarks>
-    /// <param name="type">The integer literal type.</param>
-    /// <returns>The numeric rank of the type in the widening hierarchy.</returns>
-    private static int IntegerTypeRank(LiteralType type) => type switch
-    {
-        LiteralType.SignedByte => 0,
-        LiteralType.Byte => 1,
-        LiteralType.Short => 2,
-        LiteralType.UnsignedShort => 3,
-        LiteralType.Integer => 4,
-        LiteralType.UnsignedInteger => 5,
-        LiteralType.Long => 6,
-        LiteralType.UnsignedLong => 7,
-        _ => 4
     };
 
     /// <summary>

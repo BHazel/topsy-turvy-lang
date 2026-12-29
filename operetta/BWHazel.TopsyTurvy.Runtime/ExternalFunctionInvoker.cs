@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Sdk.Interop.IO;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Runtime;
 
@@ -23,20 +24,6 @@ namespace BWHazel.TopsyTurvy.Runtime;
 /// <param name="catalogue">The catalogue of external functions available to invoke.</param>
 public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
 {
-    private static readonly LiteralType[] NumericWideningOrder =
-    [
-        LiteralType.Double,
-        LiteralType.Single,
-        LiteralType.UnsignedLong,
-        LiteralType.Long,
-        LiteralType.UnsignedInteger,
-        LiteralType.Integer,
-        LiteralType.UnsignedShort,
-        LiteralType.Short,
-        LiteralType.Byte,
-        LiteralType.SignedByte,
-    ];
-
     /// <summary>
     /// Attempts to resolve the given name to a bound function descriptor.
     /// </summary>
@@ -185,47 +172,15 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
             return value.RawValue!;
         }
 
-        if (!IsNumericType(value.LiteralType) || !IsNumericType(targetType) || !IsWidening(targetType, value.LiteralType))
+        if (value.LiteralType == LiteralType.Null
+            || !TypeRules.IsNumeric(value.Type)
+            || targetType is LiteralType.Array or LiteralType.Pointer or LiteralType.Null
+            || !TypeRules.IsAssignableFrom(new ScalarType(targetType), value.Type))
         {
             throw new TopsyTurvyRuntimeException(errorMessage);
         }
 
         return value.CastTo(targetType).RawValue!;
-    }
-
-    /// <summary>
-    /// Determines whether a value of <paramref name="valueType"/> widens to <paramref name="declaredType"/>, using the same
-    /// numeric widening order as ordinary Topsy Turvy assignment.
-    /// </summary>
-    /// <param name="declaredType">The declared parameter type.</param>
-    /// <param name="valueType">The type of the value being passed.</param>
-    /// <returns><c>true</c> if the conversion is widening or exact, otherwise <c>false</c>.</returns>
-    private static bool IsWidening(LiteralType declaredType, LiteralType valueType) =>
-        IndexOfNumericWidening(declaredType) <= IndexOfNumericWidening(valueType);
-
-    /// <summary>
-    /// Determines whether a <see cref="LiteralType"/> is one of the numeric types eligible for widening.
-    /// </summary>
-    /// <param name="type">The type to check.</param>
-    /// <returns><c>true</c> if the type is numeric, otherwise <c>false</c>.</returns>
-    private static bool IsNumericType(LiteralType type) => IndexOfNumericWidening(type) != int.MaxValue;
-
-    /// <summary>
-    /// Returns the index of a numeric type in the widening order, or <see cref="int.MaxValue"/> if the type is not numeric.
-    /// </summary>
-    /// <param name="type">The type to look up.</param>
-    /// <returns>The index of the type in the widening order.</returns>
-    private static int IndexOfNumericWidening(LiteralType type)
-    {
-        for (int i = 0; i < NumericWideningOrder.Length; i++)
-        {
-            if (NumericWideningOrder[i] == type)
-            {
-                return i;
-            }
-        }
-
-        return int.MaxValue;
     }
 
     /// <summary>
@@ -268,6 +223,6 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
             elements.Add(WrapReturnValue(element, elementType, null));
         }
 
-        return TopsyTurvyValue.Array(elements, elementType);
+        return TopsyTurvyValue.Array(elements, DeclaredTypes.From(elementType, elementType: null, pointeeType: null));
     }
 }
