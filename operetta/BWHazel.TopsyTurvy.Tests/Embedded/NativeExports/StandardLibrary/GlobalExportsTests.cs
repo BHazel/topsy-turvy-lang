@@ -13,6 +13,7 @@ namespace BWHazel.TopsyTurvy.Tests.Embedded.NativeExports.StandardLibrary;
 /// native caller would resolve the exported symbol.  All pointer marshalling is isolated in the private
 /// static helper methods below, so the tests themselves only ever deal in plain managed types.
 /// </remarks>
+[Collection(nameof(TestCallbackCapture))]
 public class GlobalExportsTests
 {
     /// <summary>
