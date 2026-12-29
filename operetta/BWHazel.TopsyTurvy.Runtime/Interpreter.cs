@@ -469,7 +469,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private void ExecuteArrayElementAssignment(ArrayElementAssignmentNode node, TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue target = environment.Get(node.ArrayName);
-        if (target.LiteralType == LiteralType.String)
+        if (target.ScalarKind == LiteralType.String)
         {
             throw new TopsyTurvyRuntimeException(
                 $"'{node.ArrayName}' is a YARN: its characters cannot be reassigned individually.",
@@ -562,7 +562,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private TopsyTurvyPointerTarget ResolvePointerTarget(string pointerName, SourceSpan span, TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue pointerValue = environment.Get(pointerName);
-        if (pointerValue.LiteralType == LiteralType.Null)
+        if (pointerValue.ScalarKind == LiteralType.Null)
         {
             throw new TopsyTurvyRuntimeException(
                 $"Cannot dereference '{pointerName}': it is NAUGHT (an unassigned pointer).",
@@ -815,7 +815,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             : 1;
 
         TopsyTurvyValue current = environment.Get(loopVariable);
-        environment.Assign(loopVariable, CreateIntegerFromLong(current.LiteralType!.Value, ToLong(current) + (step * direction)));
+        environment.Assign(loopVariable, CreateIntegerFromLong(current.ScalarKind!.Value, ToLong(current) + (step * direction)));
     }
 
     /// <summary>
@@ -1035,7 +1035,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private TopsyTurvyValue EvaluateArrayIndex(ArrayIndexNode node, TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue target = environment.Get(node.ArrayName);
-        if (target.LiteralType == LiteralType.String)
+        if (target.ScalarKind == LiteralType.String)
         {
             (int charIndex, string str) = this.ResolveStringCharacter(node.Index, node.ArrayName, node.Span, environment);
             return TopsyTurvyValue.Char(str[charIndex - 1]);
@@ -1093,7 +1093,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private TopsyTurvyValue EvaluateArrayLength(ArrayLengthNode node, TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue arrayValue = environment.Get(node.ArrayName);
-        if (arrayValue.LiteralType == LiteralType.String)
+        if (arrayValue.ScalarKind == LiteralType.String)
         {
             return TopsyTurvyValue.Integer(((string)arrayValue.RawValue!).Length);
         }
@@ -1125,7 +1125,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     private TopsyTurvyValue EvaluateAddressOf(AddressOfExpressionNode node, TopsyTurvyEnvironment environment)
     {
         TopsyTurvyValue targetValue = environment.Get(node.VariableName);
-        TopsyTurvyPointerTarget target = targetValue.LiteralType switch
+        TopsyTurvyPointerTarget target = targetValue.ScalarKind switch
         {
             _ when targetValue.IsArray => TopsyTurvyPointerTarget.ForArrayElement((List<TopsyTurvyValue>)targetValue.RawValue!, index: 0),
             LiteralType.String => TopsyTurvyPointerTarget.ForStringElement(environment, node.VariableName, index: 0),
@@ -1475,12 +1475,12 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        if (leftOperand.LiteralType == LiteralType.Double || rightOperand.LiteralType == LiteralType.Double)
+        if (leftOperand.ScalarKind == LiteralType.Double || rightOperand.ScalarKind == LiteralType.Double)
         {
             return TopsyTurvyValue.Double(floatingPointOperation(ToDouble(leftOperand), ToDouble(rightOperand)));
         }
 
-        if (leftOperand.LiteralType == LiteralType.Single || rightOperand.LiteralType == LiteralType.Single)
+        if (leftOperand.ScalarKind == LiteralType.Single || rightOperand.ScalarKind == LiteralType.Single)
         {
             return TopsyTurvyValue.Single((float)floatingPointOperation(ToDouble(leftOperand), ToDouble(rightOperand)));
         }
@@ -1548,7 +1548,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        if (leftOperand.LiteralType == LiteralType.Double || rightOperand.LiteralType == LiteralType.Double)
+        if (leftOperand.ScalarKind == LiteralType.Double || rightOperand.ScalarKind == LiteralType.Double)
         {
             double divisor = ToDouble(rightOperand);
             if (divisor == 0.0)
@@ -1559,7 +1559,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             return TopsyTurvyValue.Double(ToDouble(leftOperand) / divisor);
         }
 
-        if (leftOperand.LiteralType == LiteralType.Single || rightOperand.LiteralType == LiteralType.Single)
+        if (leftOperand.ScalarKind == LiteralType.Single || rightOperand.ScalarKind == LiteralType.Single)
         {
             double divisor = ToDouble(rightOperand);
             if (divisor == 0.0)
@@ -1663,7 +1663,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        return CreateIntegerFromLong(operand.LiteralType!.Value, operation(ToLong(operand)));
+        return CreateIntegerFromLong(operand.ScalarKind!.Value, operation(ToLong(operand)));
     }
 
     /// <summary>
@@ -1706,7 +1706,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <returns><c>true</c> if the values are equal, otherwise <c>false</c>.</returns>
     private static bool AreEqual(TopsyTurvyValue leftOperand, TopsyTurvyValue rightOperand)
     {
-        if (leftOperand.LiteralType != rightOperand.LiteralType)
+        if (leftOperand.ScalarKind != rightOperand.ScalarKind)
         {
             if (IsNumeric(leftOperand) && IsNumeric(rightOperand))
             {
@@ -1716,7 +1716,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             return false;
         }
 
-        return leftOperand.LiteralType switch
+        return leftOperand.ScalarKind switch
         {
             LiteralType.Integer => (int)leftOperand.RawValue! == (int)rightOperand.RawValue!,
             LiteralType.Double => (double)leftOperand.RawValue! == (double)rightOperand.RawValue!,
@@ -2082,7 +2082,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     {
         if (literal == null)
         {
-            return value.LiteralType == LiteralType.Null;
+            return value.ScalarKind == LiteralType.Null;
         }
 
         TopsyTurvyValue? caseValue = literal switch
@@ -2096,7 +2096,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             _ => null
         };
 
-        if (caseValue is null || value.LiteralType == LiteralType.Null)
+        if (caseValue is null || value.ScalarKind == LiteralType.Null)
         {
             return false;
         }
@@ -2106,7 +2106,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             caseValue = caseValue.ConvertTo(value.Type);
         }
 
-        return value.LiteralType == caseValue.LiteralType && AreEqual(value, caseValue);
+        return value.ScalarKind == caseValue.ScalarKind && AreEqual(value, caseValue);
     }
 
     /// <summary>
@@ -2141,7 +2141,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="value">The value to check.</param>
     /// <returns><c>true</c> if the value is numeric, otherwise <c>false</c>.</returns>
     private static bool IsNumeric(TopsyTurvyValue value) =>
-        value.LiteralType is LiteralType.Long
+        value.ScalarKind is LiteralType.Long
             or LiteralType.UnsignedLong
             or LiteralType.Integer
             or LiteralType.UnsignedInteger
@@ -2158,7 +2158,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="value">The value to check.</param>
     /// <returns><c>true</c> if the value is an integer type, otherwise <c>false</c>.</returns>
     private static bool IsIntegerType(TopsyTurvyValue value) =>
-        value.LiteralType is LiteralType.Long
+        value.ScalarKind is LiteralType.Long
             or LiteralType.UnsignedLong
             or LiteralType.Integer
             or LiteralType.UnsignedInteger
@@ -2173,7 +2173,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="value">The numeric value to convert.</param>
     /// <returns>The converted <see cref="double"/> value.</returns>
     /// <exception cref="InvalidOperationException">Thrown if the value is not numeric.</exception>
-    private static double ToDouble(TopsyTurvyValue value) => value.LiteralType switch
+    private static double ToDouble(TopsyTurvyValue value) => value.ScalarKind switch
     {
         LiteralType.Integer => (double)(int)value.RawValue!,
         LiteralType.Long => (double)(long)value.RawValue!,
@@ -2194,7 +2194,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="value">The integer type value to convert.</param>
     /// <returns>The value represented as a <see cref="long"/>.</returns>
     /// <exception cref="InvalidOperationException">Thrown if the value is not an integer type.</exception>
-    private static long ToLong(TopsyTurvyValue value) => value.LiteralType switch
+    private static long ToLong(TopsyTurvyValue value) => value.ScalarKind switch
     {
         LiteralType.Integer => (long)(int)value.RawValue!,
         LiteralType.Long => (long)value.RawValue!,

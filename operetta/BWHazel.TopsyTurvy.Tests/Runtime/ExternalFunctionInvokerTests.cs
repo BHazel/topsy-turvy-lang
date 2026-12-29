@@ -48,7 +48,7 @@ public class ExternalFunctionInvokerTests
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [TopsyTurvyValue.Integer(5)], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Long);
+        result!.ScalarKind.ShouldBe(LiteralType.Long);
         result.RawValue.ShouldBe(5L);
     }
 
@@ -126,7 +126,7 @@ public class ExternalFunctionInvokerTests
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [arrayArgument], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Integer);
+        result!.ScalarKind.ShouldBe(LiteralType.Integer);
         result.RawValue.ShouldBe(6);
     }
 

@@ -84,13 +84,13 @@ public sealed class TopsyTurvyValue
     /// <remarks>
     /// Any <c>NAUGHT</c> value gives <see cref="LiteralType.Null"/>, whatever its type.
     /// </remarks>
-    public LiteralType? LiteralType => this.RawValue is null
-        ? Ast.LiteralType.Null
+    public LiteralType? ScalarKind => this.RawValue is null
+        ? LiteralType.Null
         : this.Type switch
         {
             ScalarType scalar => scalar.Kind,
             ArrayType or PointerType => null,
-            _ => Ast.LiteralType.Null
+            _ => LiteralType.Null
         };
 
     /// <summary>
@@ -113,7 +113,7 @@ public sealed class TopsyTurvyValue
     /// <summary>
     /// Gets the name of the kind of content this value holds, as used in runtime error messages.
     /// </summary>
-    public string KindName => this.LiteralType?.ToString()
+    public string KindName => this.ScalarKind?.ToString()
         ?? (this.IsArray ? "Array" : "Pointer");
 
     /// <summary>
@@ -124,7 +124,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Integer(42);
     /// </code>
-    public static TopsyTurvyValue Integer(int value) => new(value, Ast.LiteralType.Integer);
+    public static TopsyTurvyValue Integer(int value) => new(value, LiteralType.Integer);
 
     /// <summary>
     /// Creates a 64-bit signed integer value (<c>CHANCELLOR</c>).
@@ -134,7 +134,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Long(1234567890123456789L);
     /// </code>
-    public static TopsyTurvyValue Long(long value) => new(value, Ast.LiteralType.Long);
+    public static TopsyTurvyValue Long(long value) => new(value, LiteralType.Long);
 
     /// <summary>
     /// Creates a 16-bit signed integer value (<c>PIRATE</c>).
@@ -144,7 +144,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Short(30000);
     /// </code>
-    public static TopsyTurvyValue Short(short value) => new(value, Ast.LiteralType.Short);
+    public static TopsyTurvyValue Short(short value) => new(value, LiteralType.Short);
 
     /// <summary>
     /// Creates an 8-bit signed integer value (<c>SAUSAGE-ROLL</c>).
@@ -154,7 +154,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.SignedByte(127);
     /// </code>
-    public static TopsyTurvyValue SignedByte(sbyte value) => new(value, Ast.LiteralType.SignedByte);
+    public static TopsyTurvyValue SignedByte(sbyte value) => new(value, LiteralType.SignedByte);
 
     /// <summary>
     /// Creates a 32-bit unsigned integer value (<c>STANDING PEER</c>).
@@ -164,7 +164,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.UnsignedInteger(4000000000u);
     /// </code>
-    public static TopsyTurvyValue UnsignedInteger(uint value) => new(value, Ast.LiteralType.UnsignedInteger);
+    public static TopsyTurvyValue UnsignedInteger(uint value) => new(value, LiteralType.UnsignedInteger);
 
     /// <summary>
     /// Creates a 64-bit unsigned integer value (<c>STANDING CHANCELLOR</c>).
@@ -174,7 +174,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.UnsignedLong(18000000000000000000UL);
     /// </code>
-    public static TopsyTurvyValue UnsignedLong(ulong value) => new(value, Ast.LiteralType.UnsignedLong);
+    public static TopsyTurvyValue UnsignedLong(ulong value) => new(value, LiteralType.UnsignedLong);
 
     /// <summary>
     /// Creates a 16-bit unsigned integer value (<c>STANDING PIRATE</c>).
@@ -184,7 +184,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.UnsignedShort(60000);
     /// </code>
-    public static TopsyTurvyValue UnsignedShort(ushort value) => new(value, Ast.LiteralType.UnsignedShort);
+    public static TopsyTurvyValue UnsignedShort(ushort value) => new(value, LiteralType.UnsignedShort);
 
     /// <summary>
     /// Creates an 8-bit unsigned integer value (<c>STANDING SAUSAGE-ROLL</c>).
@@ -194,7 +194,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Byte(255);
     /// </code>
-    public static TopsyTurvyValue Byte(byte value) => new(value, Ast.LiteralType.Byte);
+    public static TopsyTurvyValue Byte(byte value) => new(value, LiteralType.Byte);
 
     /// <summary>
     /// Creates a 64-bit double-precision floating-point value (<c>FATHOM</c>).
@@ -204,7 +204,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Double(3.14159265358979);
     /// </code>
-    public static TopsyTurvyValue Double(double value) => new(value, Ast.LiteralType.Double);
+    public static TopsyTurvyValue Double(double value) => new(value, LiteralType.Double);
 
     /// <summary>
     /// Creates a 32-bit single-precision floating-point value (<c>FOOT</c>).
@@ -214,7 +214,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Single(3.14f);
     /// </code>
-    public static TopsyTurvyValue Single(float value) => new(value, Ast.LiteralType.Single);
+    public static TopsyTurvyValue Single(float value) => new(value, LiteralType.Single);
 
     /// <summary>
     /// Creates a string value (<c>YARN</c>).
@@ -224,7 +224,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.String("I am the very model of a modern Major-General!");
     /// </code>
-    public static TopsyTurvyValue String(string value) => new(value, Ast.LiteralType.String);
+    public static TopsyTurvyValue String(string value) => new(value, LiteralType.String);
 
     /// <summary>
     /// Creates a single-character value (<c>STITCH</c>).
@@ -234,7 +234,7 @@ public sealed class TopsyTurvyValue
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Char('G');
     /// </code>
-    public static TopsyTurvyValue Char(char value) => new(value, Ast.LiteralType.Char);
+    public static TopsyTurvyValue Char(char value) => new(value, LiteralType.Char);
 
     /// <summary>
     /// Creates a boolean value (<c>DECREE</c>).
@@ -245,7 +245,7 @@ public sealed class TopsyTurvyValue
     /// TopsyTurvyValue yes = TopsyTurvyValue.Boolean(true);
     /// TopsyTurvyValue no = TopsyTurvyValue.Boolean(false);
     /// </code>
-    public static TopsyTurvyValue Boolean(bool value) => new(value, Ast.LiteralType.Boolean);
+    public static TopsyTurvyValue Boolean(bool value) => new(value, LiteralType.Boolean);
 
     /// <summary>
     /// Creates a null value (<c>NAUGHT</c>).
@@ -328,7 +328,7 @@ public sealed class TopsyTurvyValue
         }
 
         object? number = TypeRules.IsInteger(this.Type)
-            ? this.LiteralType == Ast.LiteralType.UnsignedLong && (ulong)this.RawValue > long.MaxValue
+            ? this.ScalarKind == LiteralType.UnsignedLong && (ulong)this.RawValue > long.MaxValue
                 ? null
                 : this.ToInt64()
             : this.ToDouble();
@@ -365,22 +365,22 @@ public sealed class TopsyTurvyValue
     /// TopsyTurvyValue.String("").IsTruthy();       // false
     /// TopsyTurvyValue.Null().IsTruthy();           // false
     /// </code>
-    public bool IsTruthy() => LiteralType switch
+    public bool IsTruthy() => this.ScalarKind switch
     {
-        Ast.LiteralType.Integer => (int)this.RawValue! != 0,
-        Ast.LiteralType.Long => (long)this.RawValue! != 0L,
-        Ast.LiteralType.Short => (short)this.RawValue! != 0,
-        Ast.LiteralType.SignedByte => (sbyte)this.RawValue! != 0,
-        Ast.LiteralType.UnsignedInteger => (uint)this.RawValue! != 0u,
-        Ast.LiteralType.UnsignedLong => (ulong)this.RawValue! != 0UL,
-        Ast.LiteralType.UnsignedShort => (ushort)this.RawValue! != 0,
-        Ast.LiteralType.Byte => (byte)this.RawValue! != 0,
-        Ast.LiteralType.Double => (double)this.RawValue! != 0.0,
-        Ast.LiteralType.Single => (float)this.RawValue! != 0.0f,
-        Ast.LiteralType.String => !string.IsNullOrEmpty((string)this.RawValue!),
-        Ast.LiteralType.Char => (char)this.RawValue! != '\0',
-        Ast.LiteralType.Boolean => (bool)this.RawValue!,
-        Ast.LiteralType.Null => false,
+        LiteralType.Integer => (int)this.RawValue! != 0,
+        LiteralType.Long => (long)this.RawValue! != 0L,
+        LiteralType.Short => (short)this.RawValue! != 0,
+        LiteralType.SignedByte => (sbyte)this.RawValue! != 0,
+        LiteralType.UnsignedInteger => (uint)this.RawValue! != 0u,
+        LiteralType.UnsignedLong => (ulong)this.RawValue! != 0UL,
+        LiteralType.UnsignedShort => (ushort)this.RawValue! != 0,
+        LiteralType.Byte => (byte)this.RawValue! != 0,
+        LiteralType.Double => (double)this.RawValue! != 0.0,
+        LiteralType.Single => (float)this.RawValue! != 0.0f,
+        LiteralType.String => !string.IsNullOrEmpty((string)this.RawValue!),
+        LiteralType.Char => (char)this.RawValue! != '\0',
+        LiteralType.Boolean => (bool)this.RawValue!,
+        LiteralType.Null => false,
         _ when this.IsArray => ((List<TopsyTurvyValue>)this.RawValue!).Count > 0,
         _ when this.IsPointer => true,
         _ => true
@@ -421,37 +421,37 @@ public sealed class TopsyTurvyValue
     /// </code>
     public TopsyTurvyValue CastTo(LiteralType targetType)
     {
-        if (LiteralType == targetType)
+        if (this.ScalarKind == targetType)
         {
             return this;
         }
 
-        if (this.IsArray && targetType is not (Ast.LiteralType.String or Ast.LiteralType.Boolean))
+        if (this.IsArray && targetType is not (LiteralType.String or LiteralType.Boolean))
         {
             throw new TopsyTurvyRuntimeException($"Cannot cast an array to {targetType}.");
         }
 
-        if (this.IsPointer && targetType is not (Ast.LiteralType.String or Ast.LiteralType.Boolean))
+        if (this.IsPointer && targetType is not (LiteralType.String or LiteralType.Boolean))
         {
             throw new TopsyTurvyRuntimeException($"Cannot cast a pointer to {targetType}.");
         }
 
         return targetType switch
         {
-            Ast.LiteralType.Integer => Integer((int)this.ToInt64()),
-            Ast.LiteralType.Long => Long(this.ToInt64()),
-            Ast.LiteralType.Short => Short((short)this.ToInt64()),
-            Ast.LiteralType.SignedByte => SignedByte((sbyte)this.ToInt64()),
-            Ast.LiteralType.UnsignedInteger => UnsignedInteger((uint)this.ToUInt64()),
-            Ast.LiteralType.UnsignedLong => UnsignedLong(this.ToUInt64()),
-            Ast.LiteralType.UnsignedShort => UnsignedShort((ushort)this.ToUInt64()),
-            Ast.LiteralType.Byte => Byte((byte)this.ToUInt64()),
-            Ast.LiteralType.Double => Double(this.ToDouble()),
-            Ast.LiteralType.Single => Single((float)this.ToDouble()),
-            Ast.LiteralType.Char => Char(this.ToChar()),
-            Ast.LiteralType.String => String(this.ToString()),
-            Ast.LiteralType.Boolean => Boolean(this.IsTruthy()),
-            Ast.LiteralType.Null => Null(),
+            LiteralType.Integer => Integer((int)this.ToInt64()),
+            LiteralType.Long => Long(this.ToInt64()),
+            LiteralType.Short => Short((short)this.ToInt64()),
+            LiteralType.SignedByte => SignedByte((sbyte)this.ToInt64()),
+            LiteralType.UnsignedInteger => UnsignedInteger((uint)this.ToUInt64()),
+            LiteralType.UnsignedLong => UnsignedLong(this.ToUInt64()),
+            LiteralType.UnsignedShort => UnsignedShort((ushort)this.ToUInt64()),
+            LiteralType.Byte => Byte((byte)this.ToUInt64()),
+            LiteralType.Double => Double(this.ToDouble()),
+            LiteralType.Single => Single((float)this.ToDouble()),
+            LiteralType.Char => Char(this.ToChar()),
+            LiteralType.String => String(this.ToString()),
+            LiteralType.Boolean => Boolean(this.IsTruthy()),
+            LiteralType.Null => Null(),
             _ => this
         };
     }
@@ -478,15 +478,15 @@ public sealed class TopsyTurvyValue
     /// TopsyTurvyValue.Integer(42).ToString();     // "42"
     /// TopsyTurvyValue.Char('G').ToString();       // "G"
     /// </code>
-    public override string ToString() => LiteralType switch
+    public override string ToString() => this.ScalarKind switch
     {
-        Ast.LiteralType.Boolean => (bool)this.RawValue!
+        LiteralType.Boolean => (bool)this.RawValue!
             ? Keywords.Literals.Verity
             : Keywords.Literals.Nay,
-        Ast.LiteralType.Null => Keywords.Literals.Naught,
+        LiteralType.Null => Keywords.Literals.Naught,
         _ when this.IsArray => "[" + string.Join(", ", ((List<TopsyTurvyValue>)this.RawValue!).Select(v => v.ToString())) + "]",
         _ when this.IsPointer => ((TopsyTurvyPointerTarget)this.RawValue!).ToString(),
-        Ast.LiteralType.Char => ((char)this.RawValue!).ToString(),
+        LiteralType.Char => ((char)this.RawValue!).ToString(),
         _ => this.RawValue?.ToString() ?? Keywords.Literals.Naught
     };
 
@@ -499,22 +499,22 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="long"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to an integer.</exception>
-    private long ToInt64() => this.LiteralType switch
+    private long ToInt64() => this.ScalarKind switch
     {
-        Ast.LiteralType.Integer => (long)(int)this.RawValue!,
-        Ast.LiteralType.Long => (long)this.RawValue!,
-        Ast.LiteralType.Short => (long)(short)this.RawValue!,
-        Ast.LiteralType.SignedByte => (long)(sbyte)this.RawValue!,
-        Ast.LiteralType.UnsignedInteger => (long)(uint)this.RawValue!,
-        Ast.LiteralType.UnsignedLong => (long)(ulong)this.RawValue!,
-        Ast.LiteralType.UnsignedShort => (long)(ushort)this.RawValue!,
-        Ast.LiteralType.Byte => (long)(byte)this.RawValue!,
-        Ast.LiteralType.Double => (long)(double)this.RawValue!,
-        Ast.LiteralType.Single => (long)(float)this.RawValue!,
-        Ast.LiteralType.Boolean => (bool)this.RawValue! ? 1L : 0L,
-        Ast.LiteralType.Null => 0L,
-        Ast.LiteralType.Char => (long)(char)this.RawValue!,
-        Ast.LiteralType.String =>
+        LiteralType.Integer => (long)(int)this.RawValue!,
+        LiteralType.Long => (long)this.RawValue!,
+        LiteralType.Short => (long)(short)this.RawValue!,
+        LiteralType.SignedByte => (long)(sbyte)this.RawValue!,
+        LiteralType.UnsignedInteger => (long)(uint)this.RawValue!,
+        LiteralType.UnsignedLong => (long)(ulong)this.RawValue!,
+        LiteralType.UnsignedShort => (long)(ushort)this.RawValue!,
+        LiteralType.Byte => (long)(byte)this.RawValue!,
+        LiteralType.Double => (long)(double)this.RawValue!,
+        LiteralType.Single => (long)(float)this.RawValue!,
+        LiteralType.Boolean => (bool)this.RawValue! ? 1L : 0L,
+        LiteralType.Null => 0L,
+        LiteralType.Char => (long)(char)this.RawValue!,
+        LiteralType.String =>
             long.TryParse((string)this.RawValue!, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsedLong)
                 ? parsedLong
                 : int.TryParse((string)this.RawValue!, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedInt)
@@ -532,22 +532,22 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="ulong"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to an unsigned integer.</exception>
-    private ulong ToUInt64() => this.LiteralType switch
+    private ulong ToUInt64() => this.ScalarKind switch
     {
-        Ast.LiteralType.Integer => (ulong)(int)this.RawValue!,
-        Ast.LiteralType.Long => (ulong)(long)this.RawValue!,
-        Ast.LiteralType.Short => (ulong)(short)this.RawValue!,
-        Ast.LiteralType.SignedByte => (ulong)(sbyte)this.RawValue!,
-        Ast.LiteralType.UnsignedInteger => (ulong)(uint)this.RawValue!,
-        Ast.LiteralType.UnsignedLong => (ulong)this.RawValue!,
-        Ast.LiteralType.UnsignedShort => (ulong)(ushort)this.RawValue!,
-        Ast.LiteralType.Byte => (ulong)(byte)this.RawValue!,
-        Ast.LiteralType.Double => (ulong)(double)this.RawValue!,
-        Ast.LiteralType.Single => (ulong)(float)this.RawValue!,
-        Ast.LiteralType.Boolean => (bool)this.RawValue! ? 1UL : 0UL,
-        Ast.LiteralType.Null => 0UL,
-        Ast.LiteralType.Char => (ulong)(char)this.RawValue!,
-        Ast.LiteralType.String =>
+        LiteralType.Integer => (ulong)(int)this.RawValue!,
+        LiteralType.Long => (ulong)(long)this.RawValue!,
+        LiteralType.Short => (ulong)(short)this.RawValue!,
+        LiteralType.SignedByte => (ulong)(sbyte)this.RawValue!,
+        LiteralType.UnsignedInteger => (ulong)(uint)this.RawValue!,
+        LiteralType.UnsignedLong => (ulong)this.RawValue!,
+        LiteralType.UnsignedShort => (ulong)(ushort)this.RawValue!,
+        LiteralType.Byte => (ulong)(byte)this.RawValue!,
+        LiteralType.Double => (ulong)(double)this.RawValue!,
+        LiteralType.Single => (ulong)(float)this.RawValue!,
+        LiteralType.Boolean => (bool)this.RawValue! ? 1UL : 0UL,
+        LiteralType.Null => 0UL,
+        LiteralType.Char => (ulong)(char)this.RawValue!,
+        LiteralType.String =>
             ulong.TryParse((string)this.RawValue!, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong parsed)
                 ? parsed
                 : throw new TopsyTurvyRuntimeException(this.GetInvalidCastErrorMessage(Keywords.TypeNames.Standing + " " + Keywords.TypeNames.Peer)),
@@ -562,22 +562,22 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="double"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to a floating-point value.</exception>
-    private double ToDouble() => this.LiteralType switch
+    private double ToDouble() => this.ScalarKind switch
     {
-        Ast.LiteralType.Integer => (double)(int)this.RawValue!,
-        Ast.LiteralType.Long => (double)(long)this.RawValue!,
-        Ast.LiteralType.Short => (double)(short)this.RawValue!,
-        Ast.LiteralType.SignedByte => (double)(sbyte)this.RawValue!,
-        Ast.LiteralType.UnsignedInteger => (double)(uint)this.RawValue!,
-        Ast.LiteralType.UnsignedLong => (double)(ulong)this.RawValue!,
-        Ast.LiteralType.UnsignedShort => (double)(ushort)this.RawValue!,
-        Ast.LiteralType.Byte => (double)(byte)this.RawValue!,
-        Ast.LiteralType.Double => (double)this.RawValue!,
-        Ast.LiteralType.Single => (double)(float)this.RawValue!,
-        Ast.LiteralType.Boolean => (bool)this.RawValue! ? 1.0 : 0.0,
-        Ast.LiteralType.Null => 0.0,
-        Ast.LiteralType.Char => (double)(char)this.RawValue!,
-        Ast.LiteralType.String =>
+        LiteralType.Integer => (double)(int)this.RawValue!,
+        LiteralType.Long => (double)(long)this.RawValue!,
+        LiteralType.Short => (double)(short)this.RawValue!,
+        LiteralType.SignedByte => (double)(sbyte)this.RawValue!,
+        LiteralType.UnsignedInteger => (double)(uint)this.RawValue!,
+        LiteralType.UnsignedLong => (double)(ulong)this.RawValue!,
+        LiteralType.UnsignedShort => (double)(ushort)this.RawValue!,
+        LiteralType.Byte => (double)(byte)this.RawValue!,
+        LiteralType.Double => (double)this.RawValue!,
+        LiteralType.Single => (double)(float)this.RawValue!,
+        LiteralType.Boolean => (bool)this.RawValue! ? 1.0 : 0.0,
+        LiteralType.Null => 0.0,
+        LiteralType.Char => (double)(char)this.RawValue!,
+        LiteralType.String =>
             double.TryParse((string)this.RawValue!, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
                 ? parsed
                 : throw new TopsyTurvyRuntimeException(this.GetInvalidCastErrorMessage(Keywords.TypeNames.Fathom)),
@@ -593,23 +593,23 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="char"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to a character.</exception>
-    private char ToChar() => this.LiteralType switch
+    private char ToChar() => this.ScalarKind switch
     {
-        Ast.LiteralType.Integer => (char)(int)this.RawValue!,
-        Ast.LiteralType.Long => (char)(long)this.RawValue!,
-        Ast.LiteralType.Short => (char)(short)this.RawValue!,
-        Ast.LiteralType.SignedByte => (char)(sbyte)this.RawValue!,
-        Ast.LiteralType.UnsignedInteger => (char)(uint)this.RawValue!,
-        Ast.LiteralType.UnsignedLong => (char)(ulong)this.RawValue!,
-        Ast.LiteralType.UnsignedShort => (char)(ushort)this.RawValue!,
-        Ast.LiteralType.Byte => (char)(byte)this.RawValue!,
-        Ast.LiteralType.Double => (char)(double)this.RawValue!,
-        Ast.LiteralType.Single => (char)(float)this.RawValue!,
-        Ast.LiteralType.Boolean => (bool)this.RawValue! ? '\x01' : '\0',
-        Ast.LiteralType.Null => '\0',
-        Ast.LiteralType.Char => (char)this.RawValue!,
-        Ast.LiteralType.String when !string.IsNullOrEmpty((string)this.RawValue!) => ((string)this.RawValue!)[0],
-        Ast.LiteralType.String => throw new TopsyTurvyRuntimeException("Cannot cast an empty YARN to STITCH."),
+        LiteralType.Integer => (char)(int)this.RawValue!,
+        LiteralType.Long => (char)(long)this.RawValue!,
+        LiteralType.Short => (char)(short)this.RawValue!,
+        LiteralType.SignedByte => (char)(sbyte)this.RawValue!,
+        LiteralType.UnsignedInteger => (char)(uint)this.RawValue!,
+        LiteralType.UnsignedLong => (char)(ulong)this.RawValue!,
+        LiteralType.UnsignedShort => (char)(ushort)this.RawValue!,
+        LiteralType.Byte => (char)(byte)this.RawValue!,
+        LiteralType.Double => (char)(double)this.RawValue!,
+        LiteralType.Single => (char)(float)this.RawValue!,
+        LiteralType.Boolean => (bool)this.RawValue! ? '\x01' : '\0',
+        LiteralType.Null => '\0',
+        LiteralType.Char => (char)this.RawValue!,
+        LiteralType.String when !string.IsNullOrEmpty((string)this.RawValue!) => ((string)this.RawValue!)[0],
+        LiteralType.String => throw new TopsyTurvyRuntimeException("Cannot cast an empty YARN to STITCH."),
         _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.KindName} to a character.")
     };
 
