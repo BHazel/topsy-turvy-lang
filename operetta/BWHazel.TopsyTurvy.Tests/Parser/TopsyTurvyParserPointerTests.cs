@@ -21,7 +21,7 @@ public class TopsyTurvyParserPointerTests
             "PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER");
 
         node.Name.ShouldBe("NumberPointer");
-        node.PointeeType.ShouldBe(LiteralType.Integer);
+        node.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         node.IsConstant.ShouldBeFalse();
         node.InitialValue.ShouldBeNull();
     }
@@ -51,7 +51,7 @@ public class TopsyTurvyParserPointerTests
             "PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER BEING GALLERY PICTURE TO Number");
 
         node.Name.ShouldBe("NumberPointer");
-        node.PointeeType.ShouldBe(LiteralType.Integer);
+        node.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         AddressOfExpressionNode addressOf = node.InitialValue.ShouldBeOfType<AddressOfExpressionNode>();
         addressOf.VariableName.ShouldBe("Number");
     }
@@ -69,7 +69,7 @@ public class TopsyTurvyParserPointerTests
     }
 
     /// <summary>
-    /// Tests that each scalar type keyword maps to the correct <see cref="LiteralType"/> on the <see cref="PointerDeclarationNode.PointeeType"/> property.
+    /// Tests that each scalar type keyword maps to the correct <see cref="LiteralType"/> on the pointee of <see cref="PointerDeclarationNode.TypeAnnotation"/>.
     /// </summary>
     /// <param name="keyword">The type keyword to test.</param>
     /// <param name="expectedType">The expected pointee <see cref="LiteralType"/>.</param>
@@ -84,7 +84,7 @@ public class TopsyTurvyParserPointerTests
         PointerDeclarationNode node = this.ParseFirstStatement<PointerDeclarationNode>(
             $"PRAY WELCOME ptr AS A GALLERY PICTURE OF {keyword}");
 
-        node.PointeeType.ShouldBe(expectedType);
+        node.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(expectedType);
     }
 
     /// <summary>

@@ -1047,6 +1047,62 @@ public class TopsyTurvyUtopirCilPipelineIntegrationTests
     }
 
     /// <summary>
+    /// Runs a Topsy Turvy programme whose user-defined function returns a 64-bit or floating-point value through
+    /// the complete pipeline, verifying the compiled assembly receives the whole value.
+    /// </summary>
+    /// <param name="parameterType">The type of the value passed to the function.</param>
+    /// <param name="returnType">The return type of the function.</param>
+    /// <param name="value">The value passed in.</param>
+    [Theory]
+    [InlineData("FATHOM", "FATHOM", "7")]
+    [InlineData("FOOT", "FOOT", "7")]
+    [InlineData("PEER", "FATHOM", "7")]
+    [InlineData("PEER", "CHANCELLOR", "7")]
+    [InlineData("CHANCELLOR", "CHANCELLOR", "5000000000")]
+    public void Pipeline_WideFunctionReturnValue_ProducesCorrectExitCode(string parameterType, string returnType, string value)
+    {
+        string divisor = value == "7" ? "1" : "714285714";
+        string source = $"""
+            HARK! "Wide Return"
+
+            IT IS MY DUTY TO PERFORM Pass UNDER THE TERMS OF Value AS A {parameterType} TO FIND {returnType}
+                AND SO I FIND Value
+            MY DUTY IS DISCHARGED.
+
+            PRAY WELCOME Input AS A {parameterType} BEING {value}
+            PRAY WELCOME Result AS A {returnType} BEING SUMMON Pass WITH Input IF YOU PLEASE.
+            PRAY WELCOME Code AS A PEER BEING AS IT WERE QUOTIENT OF Result AND {divisor} AS A PEER
+            AND SO I FIND Code
+
+            FINALE.
+            """;
+        TopsyTurvyParser parser = new();
+        ParseResult parseResult = parser.TryParse(source);
+        parseResult.Diagnostics.ShouldBeEmpty();
+        UtopIRProgram utopIrProgram = new TopsyTurvyToUtopIRTransformer(new InstructionDetailVariableFormatter()).Transform(parseResult.Program!);
+        string assemblyName = $"TopsyTurvyPipelineTest_{Guid.NewGuid():N}";
+        string outputPath = Path.Combine(Path.GetTempPath(), assemblyName + ".dll");
+
+        try
+        {
+            new CilEmitter().Emit(utopIrProgram, new CilEmitOptions(assemblyName, outputPath, CilOutputKind.Library));
+
+            Assembly assembly = Assembly.LoadFrom(outputPath);
+            MethodInfo mainMethod = assembly.GetType($"{assemblyName}.Opera")!.GetMethod("Main", BindingFlags.Public | BindingFlags.Static)!;
+            int exitCode = (int)mainMethod.Invoke(null, [Array.Empty<string>()])!;
+
+            exitCode.ShouldBe(7);
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+            {
+                File.Delete(outputPath);
+            }
+        }
+    }
+
+    /// <summary>
     /// Runs a Topsy Turvy programme where a user-defined function calls itself recursively through the
     /// complete pipeline, verifying the compiled assembly resolves the self-call and computes the
     /// correct result.

@@ -232,7 +232,7 @@ public sealed class VisualGraphBuilder
     /// <returns>The visual node model for the variable declaration.</returns>
     private TopsyTurvyVisualNodeModel CreateDeclarationNode(DeclarationNode node, NodeLayoutContext layout, BlazorDiagram diagram)
     {
-        string typeLabel = FormatLiteralType(node.Type);
+        string typeLabel = LiteralTypeNames.ToDisplayName(node.TypeAnnotation);
         string constantLabel = node.IsConstant
             ? "CONSERVATIVE "
             : string.Empty;
@@ -245,7 +245,7 @@ public sealed class VisualGraphBuilder
         statementNode.AddPort(this.MakePort(statementNode, "Out", VisualPortRole.FlowOut));
         statementNode.AstNode = node;
         statementNode.SymbolIdentifierNodeName = node.Name;
-        statementNode.NodeLiteralType = node.Type;
+        statementNode.NodeType = VisualTypes.FromAnnotation(node.TypeAnnotation);
         statementNode.IsIdentifierConstant = node.IsConstant;
 
         if (node.InitialValue is not null)
@@ -267,7 +267,7 @@ public sealed class VisualGraphBuilder
     /// <returns>The visual node model for the array declaration.</returns>
     private TopsyTurvyVisualNodeModel CreateArrayDeclarationNode(ArrayDeclarationNode node, NodeLayoutContext layout, BlazorDiagram diagram)
     {
-        string typeLabel = FormatLiteralType(node.ElementType);
+        string typeLabel = LiteralTypeNames.ToDisplayName(node.TypeAnnotation.Element);
         string constantLabel = node.IsConstant
             ? "CONSERVATIVE "
             : string.Empty;
@@ -284,8 +284,7 @@ public sealed class VisualGraphBuilder
         statementNode.AddPort(this.MakePort(statementNode, "Out", VisualPortRole.FlowOut));
         statementNode.AstNode = node;
         statementNode.SymbolIdentifierNodeName = node.Name;
-        statementNode.NodeLiteralType = LiteralType.Array;
-        statementNode.ArrayElementLiteralType = node.ElementType;
+        statementNode.NodeType = VisualTypes.FromAnnotation(node.TypeAnnotation);
         statementNode.IsIdentifierConstant = node.IsConstant;
 
         if (node.InitialValues.Count == 0 && node.SizeExpression is not null)
@@ -314,7 +313,7 @@ public sealed class VisualGraphBuilder
     /// <returns>The visual node model for the pointer declaration.</returns>
     private TopsyTurvyVisualNodeModel CreatePointerDeclarationNode(PointerDeclarationNode node, NodeLayoutContext layout, BlazorDiagram diagram)
     {
-        string pointeeTypeLabel = FormatLiteralType(node.PointeeType);
+        string pointeeTypeLabel = LiteralTypeNames.ToDisplayName(node.TypeAnnotation.Pointee);
         string constantLabel = node.IsConstant
             ? "CONSERVATIVE "
             : string.Empty;
@@ -327,8 +326,7 @@ public sealed class VisualGraphBuilder
         statementNode.AddPort(this.MakePort(statementNode, "Out", VisualPortRole.FlowOut));
         statementNode.AstNode = node;
         statementNode.SymbolIdentifierNodeName = node.Name;
-        statementNode.NodeLiteralType = LiteralType.Pointer;
-        statementNode.PointerPointeeLiteralType = node.PointeeType;
+        statementNode.NodeType = VisualTypes.FromAnnotation(node.TypeAnnotation);
         statementNode.IsIdentifierConstant = node.IsConstant;
 
         if (node.InitialValue is not null)
@@ -654,8 +652,8 @@ public sealed class VisualGraphBuilder
     /// <returns>A string representing the function signature subtitle.</returns>
     private static string FunctionSubtitle(FunctionDefinitionNode node)
     {
-        string returnLabel = node.ReturnType is not null
-            ? $"→ {FormatLiteralType(node.ReturnType.Value, node.ReturnArrayElementType, node.ReturnPointeeType)}"
+        string returnLabel = node.ReturnTypeAnnotation is not null
+            ? $"→ {LiteralTypeNames.ToDisplayName(node.ReturnTypeAnnotation)}"
             : string.Empty;
 
         return returnLabel.Length > 0
@@ -682,7 +680,7 @@ public sealed class VisualGraphBuilder
 
         foreach (TypedParameter parameter in node.Parameters)
         {
-            string paramLabel = $"{parameter.Name} : {FormatLiteralType(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}";
+            string paramLabel = $"{parameter.Name} : {LiteralTypeNames.ToDisplayName(parameter.TypeAnnotation)}";
             statementNode.AddPort(this.MakePort(statementNode, paramLabel, VisualPortRole.DataOut));
         }
 
@@ -703,9 +701,9 @@ public sealed class VisualGraphBuilder
         openerNode.StatementType = "FunctionBodyOpener";
         openerNode.SymbolIdentifierNodeName = node.Name;
         openerNode.AstNode = node;
-        openerNode.NodeLiteralType = node.ReturnType;
-        openerNode.ArrayElementLiteralType = node.ReturnArrayElementType;
-        openerNode.PointerPointeeLiteralType = node.ReturnPointeeType;
+        openerNode.NodeType = node.ReturnTypeAnnotation is null
+            ? null
+            : VisualTypes.FromAnnotation(node.ReturnTypeAnnotation);
         openerNode.AddPort(this.MakePort(openerNode, "Out", VisualPortRole.FlowOut));
         diagram.Nodes.Add(openerNode);
 
@@ -724,9 +722,7 @@ public sealed class VisualGraphBuilder
             
             termNode.StatementType = "ParameterNode";
             termNode.SymbolIdentifierNodeName = parameter.Name;
-            termNode.NodeLiteralType = parameter.Type;
-            termNode.ArrayElementLiteralType = parameter.ArrayElementType;
-            termNode.PointerPointeeLiteralType = parameter.PointeeType;
+            termNode.NodeType = VisualTypes.FromAnnotation(parameter.TypeAnnotation);
 
             TopsyTurvyVisualPortModel termOutPort = this.MakePort(termNode, "Out", VisualPortRole.DataOut);
             termNode.AddPort(termOutPort);
@@ -1112,7 +1108,9 @@ public sealed class VisualGraphBuilder
         BlazorDiagramsPoint headerPosition = layout.NextPrimaryPosition();
         TopsyTurvyVisualNodeModel headerNode = this.MakeNode(headerPosition, headerTitle, headerSubtitle, headerKind);
         headerNode.StatementType = statementType;
-        headerNode.NodeLiteralType = literalType;
+        headerNode.NodeType = literalType is null
+            ? null
+            : VisualTypes.Scalar(literalType.Value);
         headerNode.LiteralValue = literalValue;
 
         TopsyTurvyVisualPortModel headerInPort = this.MakePort(headerNode, "In", VisualPortRole.FlowIn);
@@ -1550,10 +1548,10 @@ public sealed class VisualGraphBuilder
 
         if (expression is ExpressionCastNode cast)
         {
-            string castSubtitle = $"→ {FormatLiteralType(cast.NewType)}";
+            string castSubtitle = $"→ {LiteralTypeNames.ToDisplayName(cast.TypeAnnotation)}";
             TopsyTurvyVisualNodeModel castNode = this.MakeNode(position, "AS IT WERE", castSubtitle, VisualNodeKind.Operator);
             castNode.StatementType = "ExpressionCastNode";
-            castNode.NodeLiteralType = cast.NewType;
+            castNode.NodeType = VisualTypes.FromAnnotation(cast.TypeAnnotation);
             TopsyTurvyVisualPortModel expressionInPort = this.MakePort(castNode, "Expr", VisualPortRole.DataIn);
             castNode.AddPort(expressionInPort);
             castNode.AddPort(this.MakePort(castNode, "Out", VisualPortRole.DataOut));
@@ -1598,13 +1596,13 @@ public sealed class VisualGraphBuilder
     /// <returns>The created visual node.</returns>
     private TopsyTurvyVisualNodeModel CreateLiteralExpressionNode(LiteralNode node, BlazorDiagramsPoint pos)
     {
-        string subtitle = $"{FormatLiteralType(node.Type)} : {node.Value?.ToString() ?? Keywords.Literals.Naught}";
+        string subtitle = $"{LiteralTypeNames.ToDisplayName(node.Type)} : {node.Value?.ToString() ?? Keywords.Literals.Naught}";
         TopsyTurvyVisualNodeModel expressionNode = this.MakeNode(pos, "Literal", subtitle, VisualNodeKind.Literal);
         expressionNode.StatementType = "LiteralNode";
         expressionNode.AddPort(this.MakePort(expressionNode, "Out", VisualPortRole.DataOut));
         expressionNode.AstNode = node;
         expressionNode.LiteralValue = node.Value?.ToString() ?? Keywords.Literals.Naught;
-        expressionNode.NodeLiteralType = node.Type;
+        expressionNode.NodeType = VisualTypes.Scalar(node.Type);
         return expressionNode;
     }
 
@@ -1793,30 +1791,6 @@ public sealed class VisualGraphBuilder
     }
 
     /// <summary>
-    /// Formats a <see cref="LiteralType"/> for display, including the element type of an array or the pointee type of a pointer.
-    /// </summary>
-    /// <param name="type">The literal type to format.</param>
-    /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
-    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
-    /// <returns>A human-readable string representation of the literal type.</returns>
-    private static string FormatLiteralType(LiteralType type, LiteralType? elementType, LiteralType? pointeeType)
-    {
-        string displayName = FormatLiteralType(type);
-
-        if (type == LiteralType.Array && elementType is not null)
-        {
-            return $"{displayName} {FormatLiteralType(elementType.Value)}";
-        }
-
-        if (type == LiteralType.Pointer && pointeeType is not null)
-        {
-            return $"{displayName} {FormatLiteralType(pointeeType.Value)}";
-        }
-
-        return displayName;
-    }
-
-    /// <summary>
     /// Formats an array declaration size expression for display in its node subtitle.
     /// </summary>
     /// <param name="sizeExpression">The size expression.</param>
@@ -1827,26 +1801,4 @@ public sealed class VisualGraphBuilder
         IdentifierNode identifier => identifier.Name,
         _ => "expr"
     };
-
-    private static string FormatLiteralType(LiteralType type) => type switch
-    {
-        LiteralType.Integer => Keywords.TypeNames.Peer,
-        LiteralType.Long => Keywords.TypeNames.Chancellor,
-        LiteralType.Short => Keywords.TypeNames.Pirate,
-        LiteralType.SignedByte => Keywords.TypeNames.SausageRoll,
-        LiteralType.UnsignedInteger => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Peer}",
-        LiteralType.UnsignedLong => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Chancellor}",
-        LiteralType.UnsignedShort => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Pirate}",
-        LiteralType.Byte => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.SausageRoll}",
-        LiteralType.Double => Keywords.TypeNames.Fathom,
-        LiteralType.Single => Keywords.TypeNames.Foot,
-        LiteralType.String => Keywords.TypeNames.Yarn,
-        LiteralType.Char => Keywords.TypeNames.Stitch,
-        LiteralType.Boolean => Keywords.TypeNames.Decree,
-        LiteralType.Null => Keywords.TypeNames.Naught,
-        LiteralType.Array => Keywords.TypeNames.LittleListOf,
-        LiteralType.Pointer => Keywords.TypeNames.GalleryPictureOf,
-        _ => type.ToString(),
-    };
-
 }

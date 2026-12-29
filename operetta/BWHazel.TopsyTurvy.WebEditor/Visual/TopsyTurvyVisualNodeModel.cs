@@ -1,6 +1,6 @@
+using BWHazel.TopsyTurvy.TypeSystem;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
-using BWHazel.TopsyTurvy.Ast;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Visual;
 
@@ -68,19 +68,10 @@ public sealed class TopsyTurvyVisualNodeModel : NodeModel
     /// Gets or sets the Topsy Turvy type associated with this node.
     /// </summary>
     /// <remarks>
-    /// Populated for Declaration and Literal nodes.
+    /// Populated for declaration, literal, cast, parameter, switch case and function opener nodes, holding the return
+    /// type for the last of these.  <c>null</c> when no type applies, including a void function.
     /// </remarks>
-    public LiteralType? NodeLiteralType { get; set; }
-
-    /// <summary>
-    /// Gets or sets the element type for array declaration nodes.
-    /// </summary>
-    public LiteralType? ArrayElementLiteralType { get; set; }
-
-    /// <summary>
-    /// Gets or sets the pointee type for pointer declaration nodes.
-    /// </summary>
-    public LiteralType? PointerPointeeLiteralType { get; set; }
+    public TopsyTurvyType? NodeType { get; set; }
 
     /// <summary>
     /// Gets or sets the literal value as a string, used for editable Literal nodes.

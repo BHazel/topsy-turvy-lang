@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Parser;
 using BWHazel.TopsyTurvy.Sdk.Interop.IO;
@@ -388,7 +389,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     {
         TopsyTurvyValue value = node.InitialValue != null
             ? this.EvaluateExpression(node.InitialValue, environment)
-            : GetDefaultValue(node.Type);
+            : GetDefaultValue(KindOf(node.TypeAnnotation));
 
         TopsyTurvyType declaredType = TypeResolver.Resolve(node.TypeAnnotation);
         environment.Declare(node.Name, value.ConvertTo(declaredType), isConstant: node.IsConstant);
@@ -400,7 +401,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// <param name="node">The array declaration node.</param>
     /// <param name="environment">The environment.</param>
     /// <remarks>
-    /// The declared <see cref="ArrayDeclarationNode.ElementType"/> is recorded on the new array value, so the array
+    /// The declared element type of <see cref="ArrayDeclarationNode.TypeAnnotation"/> is recorded on the new array value, so the array
     /// keeps its element type even when it is empty.
     /// </remarks>
     /// <exception cref="TopsyTurvyRuntimeException">
@@ -429,7 +430,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
 
         TopsyTurvyType elementType = TypeResolver.Resolve(node.TypeAnnotation.Element);
         List<TopsyTurvyValue> elements = size.HasValue
-            ? [.. Enumerable.Repeat(GetDefaultValue(node.ElementType), (int)size.Value)]
+            ? [.. Enumerable.Repeat(GetDefaultValue(KindOf(node.TypeAnnotation.Element)), (int)size.Value)]
             : [.. node.InitialValues.Select(expression => this.EvaluateExpression(expression, environment).ConvertTo(elementType))];
 
         environment.Declare(node.Name, TopsyTurvyValue.Array(elements, elementType), isConstant: node.IsConstant);
@@ -506,12 +507,12 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(indexValue))
         {
             throw new TopsyTurvyRuntimeException(
-                $"Array index must be an integer type, got {indexValue.LiteralType}.",
+                $"Array index must be an integer type, got {indexValue.KindName}.",
                 span);
         }
 
         TopsyTurvyValue arrayValue = environment.Get(arrayName);
-        if (arrayValue.LiteralType != LiteralType.Array)
+        if (!arrayValue.IsArray)
         {
             throw new TopsyTurvyRuntimeException(
                 $"'{arrayName}' is not an array.",
@@ -568,7 +569,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 span);
         }
 
-        if (pointerValue.LiteralType != LiteralType.Pointer)
+        if (!pointerValue.IsPointer)
         {
             throw new TopsyTurvyRuntimeException(
                 $"'{pointerName}' is not a pointer.",
@@ -814,7 +815,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             : 1;
 
         TopsyTurvyValue current = environment.Get(loopVariable);
-        environment.Assign(loopVariable, CreateIntegerFromLong(current.LiteralType, ToLong(current) + (step * direction)));
+        environment.Assign(loopVariable, CreateIntegerFromLong(current.LiteralType!.Value, ToLong(current) + (step * direction)));
     }
 
     /// <summary>
@@ -1009,7 +1010,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         LiteralNode literal => EvaluateLiteral(literal),
         IdentifierNode ident => environment.Get(ident.Name),
         PrefixExpressionNode prefix => EvaluatePrefix(prefix, environment),
-        ExpressionCastNode cast => this.EvaluateExpression(cast.Expression, environment).CastTo(cast.NewType),
+        ExpressionCastNode cast => this.EvaluateExpression(cast.Expression, environment).CastTo(KindOf(cast.TypeAnnotation)),
         ArrayIndexNode arrayIndex => this.EvaluateArrayIndex(arrayIndex, environment),
         ArrayLengthNode arrayLength => this.EvaluateArrayLength(arrayLength, environment),
         AddressOfExpressionNode addressOf => this.EvaluateAddressOf(addressOf, environment),
@@ -1063,7 +1064,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(indexValue))
         {
             throw new TopsyTurvyRuntimeException(
-                $"YARN index must be an integer type, got {indexValue.LiteralType}.",
+                $"YARN index must be an integer type, got {indexValue.KindName}.",
                 span);
         }
 
@@ -1097,7 +1098,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             return TopsyTurvyValue.Integer(((string)arrayValue.RawValue!).Length);
         }
 
-        if (arrayValue.LiteralType != LiteralType.Array)
+        if (!arrayValue.IsArray)
         {
             throw new TopsyTurvyRuntimeException(
                 $"'{node.ArrayName}' is not an array.",
@@ -1126,7 +1127,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         TopsyTurvyValue targetValue = environment.Get(node.VariableName);
         TopsyTurvyPointerTarget target = targetValue.LiteralType switch
         {
-            LiteralType.Array => TopsyTurvyPointerTarget.ForArrayElement((List<TopsyTurvyValue>)targetValue.RawValue!, index: 0),
+            _ when targetValue.IsArray => TopsyTurvyPointerTarget.ForArrayElement((List<TopsyTurvyValue>)targetValue.RawValue!, index: 0),
             LiteralType.String => TopsyTurvyPointerTarget.ForStringElement(environment, node.VariableName, index: 0),
             _ => TopsyTurvyPointerTarget.ForVariable(environment, node.VariableName)
         };
@@ -1155,11 +1156,144 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     /// </summary>
     /// <param name="node">The ternary expression node.</param>
     /// <param name="environment">The environment.</param>
-    /// <returns>The <see cref="TernaryExpressionNode.TrueValue"/> when the condition is truthy; otherwise the <see cref="TernaryExpressionNode.FalseValue"/>.</returns>
-    private TopsyTurvyValue EvaluateTernary(TernaryExpressionNode node, TopsyTurvyEnvironment environment) =>
-        this.EvaluateExpression(node.Condition, environment).IsTruthy()
-            ? this.EvaluateExpression(node.TrueValue, environment)
-            : this.EvaluateExpression(node.FalseValue, environment);
+    /// <returns>The chosen value, converted to the type which the two values combine to.</returns>
+    /// <remarks>
+    /// Only the chosen value is evaluated, so the type of the other is worked out by <see cref="PredictNumericType"/>.
+    /// </remarks>
+    private TopsyTurvyValue EvaluateTernary(TernaryExpressionNode node, TopsyTurvyEnvironment environment)
+    {
+        bool condition = this.EvaluateExpression(node.Condition, environment).IsTruthy();
+        TopsyTurvyValue chosen = this.EvaluateExpression(condition ? node.TrueValue : node.FalseValue, environment);
+        if (!IsNumeric(chosen))
+        {
+            return chosen;
+        }
+
+        TopsyTurvyType? otherType = this.PredictNumericType(condition ? node.FalseValue : node.TrueValue, environment);
+        return otherType is null
+            ? chosen
+            : chosen.ConvertTo(condition
+                ? GetResultType(node.TrueValue, chosen.Type, node.FalseValue, otherType)
+                : GetResultType(node.TrueValue, otherType, node.FalseValue, chosen.Type));
+    }
+
+    /// <summary>
+    /// Gets the numeric type which an expression would produce, without evaluating it.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>The numeric type, or <c>null</c> if the expression is not numeric or its type cannot be determined in advance.</returns>
+    /// <remarks>
+    /// <para>
+    /// This is needed for a ternary, whose value takes a type covering both arms although only one is evaluated.
+    /// For example, if one arm is a <c>PEER</c> variable and the other a <c>CHANCELLOR</c> variable, the value is a
+    /// <c>CHANCELLOR</c> whichever is chosen.
+    /// </para>
+    /// <para>
+    /// No function is called and no element or pointer is read.  A <c>SUMMON</c> has a type here only when every
+    /// overload of the function returns the same one.
+    /// </para>
+    /// </remarks>
+    private TopsyTurvyType? PredictNumericType(Expression expression, TopsyTurvyEnvironment environment)
+    {
+        TopsyTurvyType? type = expression switch
+        {
+            LiteralNode literal => EvaluateLiteral(literal).Type,
+            IdentifierNode identifier => environment.Get(identifier.Name).Type,
+            ExpressionCastNode cast => TypeResolver.Resolve(cast.TypeAnnotation),
+            ArrayIndexNode index => (environment.Get(index.ArrayName).Type as ArrayType)?.Element,
+            ArrayLengthNode => new ScalarType(LiteralType.Integer),
+            DereferenceExpressionNode dereference => (environment.Get(dereference.PointerName).Type as PointerType)?.Pointee,
+            TernaryExpressionNode ternary => this.PredictResultType(ternary.TrueValue, ternary.FalseValue, environment),
+            PrefixExpressionNode prefix => prefix.Operator switch
+            {
+                Operator.Sum or
+                Operator.Difference or
+                Operator.Product or
+                Operator.Quotient or
+                Operator.Remainder or
+                Operator.Larger or
+                Operator.Smaller or
+                Operator.ChordOf or
+                Operator.HarmonyOf or
+                Operator.DiscordOf =>
+                    this.PredictResultType(prefix.Arguments[0], prefix.Arguments[1], environment),
+                Operator.InversionOf or
+                Operator.TranspositionUp or
+                Operator.TranspositionDown =>
+                    this.PredictNumericType(prefix.Arguments[0], environment),
+                Operator.Summon =>
+                    this.PredictReturnType(prefix),
+                _ => null
+            },
+            _ => null
+        };
+
+        return type is not null && TypeRules.IsNumeric(type)
+            ? type
+            : null;
+    }
+
+    /// <summary>
+    /// Gets the numeric type which two expressions combine to, without evaluating them.
+    /// </summary>
+    /// <param name="first">The first expression.</param>
+    /// <param name="second">The second expression.</param>
+    /// <param name="environment">The environment.</param>
+    /// <returns>The combined type, or <c>null</c> if either numeric type cannot be determined.</returns>
+    private TopsyTurvyType? PredictResultType(Expression first, Expression second, TopsyTurvyEnvironment environment) =>
+        this.PredictNumericType(first, environment) is TopsyTurvyType firstType
+            && this.PredictNumericType(second, environment) is TopsyTurvyType secondType
+                ? GetResultType(first, firstType, second, secondType)
+                : null;
+
+    /// <summary>
+    /// Gets the return type of a called function, without calling it.
+    /// </summary>
+    /// <param name="node">The <c>SUMMON</c> expression.</param>
+    /// <returns>The return type shared by every overload, otherwise <c>null</c>.</returns>
+    private TopsyTurvyType? PredictReturnType(PrefixExpressionNode node)
+    {
+        if (node.Arguments.Count == 0 || node.Arguments[0] is not IdentifierNode functionIdentifier)
+        {
+            return null;
+        }
+
+        FunctionResolution resolution = this.ResolveFunction(functionIdentifier.Name, node.Span);
+        IEnumerable<TopsyTurvyType?> returnTypes = resolution.ExternalFunctions is { Count: > 0 } externalCandidates
+            ? externalCandidates.Select(static candidate => candidate.ReturnType)
+            : resolution.UserFunctions!.Select(static candidate => candidate.ReturnTypeAnnotation is null
+                ? null
+                : TypeResolver.Resolve(candidate.ReturnTypeAnnotation));
+        List<TopsyTurvyType?> distinct = [.. returnTypes.Distinct()];
+        return distinct.Count == 1
+            ? distinct[0]
+            : null;
+    }
+
+    /// <summary>
+    /// Gets the type which two numeric expressions combine to.
+    /// </summary>
+    /// <param name="first">The first expression.</param>
+    /// <param name="firstType">The type of the first expression on its own.</param>
+    /// <param name="second">The second expression.</param>
+    /// <param name="secondType">The type of the second expression on its own.</param>
+    /// <returns>The wider of the types, after a lone numeric literal has taken the type of the other if it fits.</returns>
+    private static TopsyTurvyType GetResultType(Expression first, TopsyTurvyType firstType, Expression second, TopsyTurvyType secondType)
+    {
+        object? firstLiteral = NumericLiteralValue(first);
+        object? secondLiteral = NumericLiteralValue(second);
+        if (firstLiteral is not null && secondLiteral is null)
+        {
+            firstType = TypeRules.GetLiteralOperandType(firstLiteral, firstType, secondType);
+        }
+        else if (secondLiteral is not null && firstLiteral is null)
+        {
+            secondType = TypeRules.GetLiteralOperandType(secondLiteral, secondType, firstType);
+        }
+
+        return TypeRules.WiderOf(firstType, secondType);
+    }
 
     /// <summary>
     /// Evaluates a literal expression and returns its value.
@@ -1257,11 +1391,11 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         switch (binaryOperator)
         {
             case Operator.Sum:
-                return leftOperand.LiteralType == LiteralType.Pointer
+                return leftOperand.IsPointer
                     ? ApplyPointerArithmetic(leftOperand, rightOperand, offsetSign: 1, span, "SUM OF")
                     : ApplyArithmetic(leftOperand, rightOperand, (a, b) => a + b, (a, b) => a + b, span, "SUM OF");
             case Operator.Difference:
-                return leftOperand.LiteralType == LiteralType.Pointer
+                return leftOperand.IsPointer
                     ? ApplyPointerArithmetic(leftOperand, rightOperand, offsetSign: -1, span, "DIFFERENCE OF")
                     : ApplyArithmetic(leftOperand, rightOperand, (a, b) => a - b, (a, b) => a - b, span, "DIFFERENCE OF");
             case Operator.Product:
@@ -1282,7 +1416,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
                 {
                     throw new TopsyTurvyRuntimeException(
-                        $"PRE-ADAMITE requires numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                        $"PRE-ADAMITE requires numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                         span);
                 }
 
@@ -1291,7 +1425,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
                 {
                     throw new TopsyTurvyRuntimeException(
-                        $"LOWER DEGREE requires numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                        $"LOWER DEGREE requires numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                         span);
                 }
 
@@ -1337,7 +1471,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"{operatorName} requires numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"{operatorName} requires numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1385,7 +1519,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(offsetOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"{operatorName} on a pointer requires an integer offset, got {offsetOperand.LiteralType}.",
+                $"{operatorName} on a pointer requires an integer offset, got {offsetOperand.KindName}.",
                 span);
         }
 
@@ -1410,7 +1544,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"QUOTIENT OF requires numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"QUOTIENT OF requires numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1459,7 +1593,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(leftOperand) || !IsIntegerType(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"REMAINDER OF requires integer operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"REMAINDER OF requires integer operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1499,7 +1633,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(leftOperand) || !IsIntegerType(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"{operatorName} requires integer operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"{operatorName} requires integer operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1525,11 +1659,11 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsIntegerType(operand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"{operatorName} requires an integer operand, got {operand.LiteralType}.",
+                $"{operatorName} requires an integer operand, got {operand.KindName}.",
                 span);
         }
 
-        return CreateIntegerFromLong(operand.LiteralType, operation(ToLong(operand)));
+        return CreateIntegerFromLong(operand.LiteralType!.Value, operation(ToLong(operand)));
     }
 
     /// <summary>
@@ -1546,7 +1680,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"LARGER OF / SMALLER OF require numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"LARGER OF / SMALLER OF require numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1607,7 +1741,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         if (!IsNumeric(leftOperand) || !IsNumeric(rightOperand))
         {
             throw new TopsyTurvyRuntimeException(
-                $"Numeric comparison requires numeric operands, got {leftOperand.LiteralType} and {rightOperand.LiteralType}.",
+                $"Numeric comparison requires numeric operands, got {leftOperand.KindName} and {rightOperand.KindName}.",
                 span);
         }
 
@@ -1726,12 +1860,12 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             BoundFunctionDescriptor externalFunction = ResolveOverload(
                 functionName,
                 externalCandidates,
-                static candidate => [.. candidate.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, pointeeType: null))],
+                static candidate => [.. candidate.Parameters.Select(static parameter => parameter.Type)],
                 argumentTypes,
                 span);
 
             List<TopsyTurvyValue> externalArguments = [.. arguments.Select((argument, index) =>
-                argument.ConvertTo(DeclaredTypes.From(externalFunction.Parameters[index].Type, externalFunction.Parameters[index].ArrayElementType, pointeeType: null)))];
+                argument.ConvertTo(externalFunction.Parameters[index].Type))];
 
             return this.externalFunctions.Invoke(externalFunction, externalArguments, this.io) ?? TopsyTurvyValue.Null();
         }
@@ -2112,4 +2246,16 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         LiteralType.Boolean => TopsyTurvyValue.Boolean(false),
         _ => TopsyTurvyValue.Integer(0)
     };
+
+    /// <summary>
+    /// Gets the scalar kind of a written type.
+    /// </summary>
+    /// <param name="annotation">The written type.</param>
+    /// <returns>The kind.</returns>
+    /// <exception cref="TopsyTurvyRuntimeException">Thrown when the written type is not a scalar type.</exception>
+    private static LiteralType KindOf(TypeAnnotation annotation) =>
+        annotation is ScalarTypeAnnotation scalar
+            ? scalar.Kind
+            : throw new TopsyTurvyRuntimeException($"{LiteralTypeNames.ToDisplayName(annotation)} is not supported here.", annotation.Span);
+
 }

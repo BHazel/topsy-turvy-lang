@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Analysis;
 
@@ -43,10 +44,10 @@ namespace BWHazel.TopsyTurvy.Analysis;
 ///     Kind = SymbolKind.Function,
 ///     TypedParameters =
 ///     [
-///         new TypedParameter("Conservatives", LiteralType.Integer, new() { /* ... */ }),
-///         new TypedParameter("Liberals", LiteralType.Integer, new() { /* ... */ })
+///         new SymbolParameter("Conservatives", new ScalarType(LiteralType.Integer)),
+///         new SymbolParameter("Liberals", new ScalarType(LiteralType.Integer))
 ///     ],
-///     DeclaredType = LiteralType.Integer,
+///     DeclaredType = new ScalarType(LiteralType.Integer),
 ///     DefinitionLine = 2,
 ///     DefinitionColumn = 1
 /// };
@@ -110,10 +111,10 @@ namespace BWHazel.TopsyTurvy.Analysis;
 ///     Kind = SymbolKind.Function,
 ///     TypedParameters =
 ///     [
-///         new TypedParameter("Conservatives", LiteralType.Integer, new() { /* ... */ }),
-///         new TypedParameter("Liberals", LiteralType.Integer, new() { /* ... */ })
+///         new SymbolParameter("Conservatives", new ScalarType(LiteralType.Integer)),
+///         new SymbolParameter("Liberals", new ScalarType(LiteralType.Integer))
 ///     ],
-///     DeclaredType = LiteralType.Integer,
+///     DeclaredType = new ScalarType(LiteralType.Integer),
 ///     DefinitionLine = 2,
 ///     DefinitionColumn = 1,
 ///     Documentation = new DocumentationComment
@@ -159,41 +160,21 @@ public class SymbolInfo
     public string? TypeDisplayName { get; init; }
 
     /// <summary>
-    /// Gets or initialises the declared <see cref="LiteralType"/> of the symbol.
+    /// Gets or initialises the declared type of the symbol.
     /// </summary>
     /// <remarks>
     /// Populated for variables from the declaration, parameters from their type annotation and functions
     /// from the <c>TO FIND</c> return type or <c>null</c> for void functions.
     /// </remarks>
-    public LiteralType? DeclaredType { get; init; }
+    public TopsyTurvyType? DeclaredType { get; init; }
 
     /// <summary>
-    /// Gets or initialises the array element type of <see cref="DeclaredType"/>, when it is <see cref="LiteralType.Array"/>.
-    /// </summary>
-    /// <remarks>
-    /// Only populated for a <see cref="SymbolKind.Function"/> symbol whose return type is an array; <c>null</c> otherwise.
-    /// A parameter element type is instead read directly from <see cref="TypedParameter.ArrayElementType"/> on
-    /// the matching entry in <see cref="TypedParameters"/>.
-    /// </remarks>
-    public LiteralType? DeclaredArrayElementType { get; init; }
-
-    /// <summary>
-    /// Gets or initialises the pointee type of <see cref="DeclaredType"/>, when it is <see cref="LiteralType.Pointer"/>.
-    /// </summary>
-    /// <remarks>
-    /// Only populated for a <see cref="SymbolKind.Function"/> symbol whose return type is a pointer, otherwise <c>null</c>.
-    /// A parameter pointee type is instead read directly from <see cref="TypedParameter.PointeeType"/> on
-    /// the matching entry in <see cref="TypedParameters"/>.
-    /// </remarks>
-    public LiteralType? DeclaredPointeeType { get; init; }
-
-    /// <summary>
-    /// Gets or initialises the typed parameter list for a function symbol.
+    /// Gets or initialises the parameter list of a function symbol.
     /// </summary>
     /// <remarks>
     /// Populated for <see cref="SymbolKind.Function"/> symbols and <c>null</c> for variables and parameters.
     /// </remarks>
-    public IReadOnlyList<TypedParameter>? TypedParameters { get; init; }
+    public IReadOnlyList<SymbolParameter>? TypedParameters { get; init; }
 
     /// <summary>
     /// Gets or initialises the 1-indexed line number of the symbol definition in the original source.

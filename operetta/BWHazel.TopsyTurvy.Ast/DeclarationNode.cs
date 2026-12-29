@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -115,12 +114,6 @@ public class DeclarationNode : Statement
     /// Gets or initialises the type of the variable.
     /// </summary>
     public required TypeAnnotation TypeAnnotation { get; init; }
-
-    /// <summary>
-    /// Gets the kind of the variable type.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType Type => LegacyTypeKinds.KindOf(this.TypeAnnotation);
 
     /// <summary>
     /// Gets or initialises a value indicating whether this declaration is a constant.

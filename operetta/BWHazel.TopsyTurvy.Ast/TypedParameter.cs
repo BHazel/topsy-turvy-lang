@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -13,23 +12,4 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <param name="Name">The parameter identifier as written.</param>
 /// <param name="TypeAnnotation">The declared type of the parameter.</param>
 /// <param name="Span">The source span covering the parameter identifier token.</param>
-public record TypedParameter(string Name, TypeAnnotation TypeAnnotation, SourceSpan Span)
-{
-    /// <summary>
-    /// Gets the kind of the parameter type.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType Type => LegacyTypeKinds.KindOf(this.TypeAnnotation);
-
-    /// <summary>
-    /// Gets the element kind of an array parameter, otherwise <c>null</c>.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType? ArrayElementType => LegacyTypeKinds.ElementKindOf(this.TypeAnnotation);
-
-    /// <summary>
-    /// Gets the pointee kind of a pointer parameter, otherwise <c>null</c>.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType? PointeeType => LegacyTypeKinds.PointeeKindOf(this.TypeAnnotation);
-}
+public record TypedParameter(string Name, TypeAnnotation TypeAnnotation, SourceSpan Span);

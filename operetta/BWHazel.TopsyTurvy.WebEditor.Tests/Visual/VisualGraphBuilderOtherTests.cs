@@ -129,7 +129,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             SizeExpression = IntegerLiteral(5),
             InitialValues = [],
             Span = PlaceholderSpan
@@ -151,7 +151,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             InitialValues = [IntegerLiteral(1), IntegerLiteral(2)],
             Span = PlaceholderSpan,
         };
@@ -173,7 +173,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             IsConstant = true,
             InitialValues = [],
             Span = PlaceholderSpan,

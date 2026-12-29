@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Analysis;
 
@@ -131,12 +131,12 @@ public static class SignatureHelpBuilder
     /// </remarks>
     private static SignatureCandidate BuildSignatureCandidate(SymbolInfo overload)
     {
-        IReadOnlyList<TypedParameter> typedParameters = overload.TypedParameters ?? [];
+        IReadOnlyList<SymbolParameter> typedParameters = overload.TypedParameters ?? [];
         List<string> parameterLabels = [.. typedParameters
-            .Select(static parameter => $"{parameter.Name} AS A {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}")];
+            .Select(static parameter => $"{parameter.Name} AS A {parameter.Type.DisplayName}")];
 
-        string returnPart = overload.DeclaredType is LiteralType returnType
-            ? $" TO FIND {LiteralTypeNames.ToDisplayName(returnType, overload.DeclaredArrayElementType, overload.DeclaredPointeeType)}"
+        string returnPart = overload.DeclaredType is TopsyTurvyType returnType
+            ? $" TO FIND {returnType.DisplayName}"
             : string.Empty;
 
         string label = $"{overload.Name}({string.Join(", ", parameterLabels)}){returnPart}";

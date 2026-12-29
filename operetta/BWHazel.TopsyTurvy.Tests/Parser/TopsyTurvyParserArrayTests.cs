@@ -21,7 +21,7 @@ public class TopsyTurvyParserArrayTests
             """PRAY WELCOME miscreants AS A LITTLE LIST OF YARN BEING "Miscreant1" AND "Miscreant2" IF YOU PLEASE.""");
 
         node.Name.ShouldBe("miscreants");
-        node.ElementType.ShouldBe(LiteralType.String);
+        node.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
         node.IsConstant.ShouldBeFalse();
         node.InitialValues.Count.ShouldBe(2);
     }
@@ -51,7 +51,7 @@ public class TopsyTurvyParserArrayTests
             "PRAY WELCOME scores AS A LITTLE LIST OF PEER");
 
         node.Name.ShouldBe("scores");
-        node.ElementType.ShouldBe(LiteralType.Integer);
+        node.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         node.InitialValues.ShouldBeEmpty();
     }
 
@@ -68,7 +68,7 @@ public class TopsyTurvyParserArrayTests
     }
 
     /// <summary>
-    /// Tests that each scalar type keyword maps to the correct <see cref="LiteralType"/> on the <see cref="ArrayDeclarationNode.ElementType"/> property.
+    /// Tests that each scalar type keyword maps to the correct <see cref="LiteralType"/> on the element of <see cref="ArrayDeclarationNode.TypeAnnotation"/>.
     /// </summary>
     /// <param name="keyword">The type keyword to test.</param>
     /// <param name="expectedType">The expected element <see cref="LiteralType"/>.</param>
@@ -83,7 +83,7 @@ public class TopsyTurvyParserArrayTests
         ArrayDeclarationNode node = this.ParseFirstStatement<ArrayDeclarationNode>(
             $"PRAY WELCOME arr AS A LITTLE LIST OF {keyword}");
 
-        node.ElementType.ShouldBe(expectedType);
+        node.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(expectedType);
     }
 
     /// <summary>

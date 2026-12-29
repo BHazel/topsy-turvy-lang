@@ -1,6 +1,6 @@
 using BWHazel.TopsyTurvy.Analysis;
 using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Analysis;
 
@@ -39,8 +39,8 @@ public class HoverMarkdownBuilderTests
             Kind = SymbolKind.Function,
             TypedParameters =
             [
-                new TypedParameter("salutation", new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0))),
-                new TypedParameter("recipient", new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))
+                new SymbolParameter("salutation", new ScalarType(LiteralType.String)),
+                new SymbolParameter("recipient", new ScalarType(LiteralType.String))
             ]
         };
 
@@ -59,11 +59,10 @@ public class HoverMarkdownBuilderTests
         {
             Name = "sumArray",
             Kind = SymbolKind.Function,
-            DeclaredType = LiteralType.Integer,
-            DeclaredArrayElementType = null,
+            DeclaredType = new ScalarType(LiteralType.Integer),
             TypedParameters =
             [
-                new TypedParameter("nums", LegacyTypeKinds.ArrayOf(LiteralType.Integer, new(new(0, 0), new(0, 0))), new(new(0, 0), new(0, 0)))
+                new SymbolParameter("nums", new ArrayType(new ScalarType(LiteralType.Integer)))
             ]
         };
 
@@ -82,8 +81,7 @@ public class HoverMarkdownBuilderTests
         {
             Name = "makeArray",
             Kind = SymbolKind.Function,
-            DeclaredType = LiteralType.Array,
-            DeclaredArrayElementType = LiteralType.Integer,
+            DeclaredType = new ArrayType(new ScalarType(LiteralType.Integer)),
             TypedParameters = []
         };
 
@@ -102,11 +100,10 @@ public class HoverMarkdownBuilderTests
         {
             Name = "same",
             Kind = SymbolKind.Function,
-            DeclaredType = LiteralType.Pointer,
-            DeclaredPointeeType = LiteralType.Integer,
+            DeclaredType = new PointerType(new ScalarType(LiteralType.Integer)),
             TypedParameters =
             [
-                new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.Integer, new(new(0, 0), new(0, 0))), new(new(0, 0), new(0, 0)))
+                new SymbolParameter("target", new PointerType(new ScalarType(LiteralType.Integer)))
             ]
         };
 
@@ -157,8 +154,8 @@ public class HoverMarkdownBuilderTests
     [Fact]
     public void Build_WithMultipleOverloads_RendersEveryOverload()
     {
-        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 4 };
-        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 8 };
+        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.Integer))], DefinitionLine = 4 };
+        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.String))], DefinitionLine = 8 };
 
         string result = HoverMarkdownBuilder.Build([first, second]);
 
@@ -173,8 +170,8 @@ public class HoverMarkdownBuilderTests
     [Fact]
     public void Build_WithHoveredLineOnSpecificOverload_RendersOnlyThatOverload()
     {
-        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 4 };
-        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 8 };
+        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.Integer))], DefinitionLine = 4 };
+        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.String))], DefinitionLine = 8 };
 
         string result = HoverMarkdownBuilder.Build([first, second], hoveredLine: 3);
 
@@ -189,8 +186,8 @@ public class HoverMarkdownBuilderTests
     [Fact]
     public void Build_WithHoveredLineNotOnAnyDeclaration_RendersEveryOverload()
     {
-        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 4 };
-        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new("value", new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = new(new(0, 0), new(0, 0)) }, new(new(0, 0), new(0, 0)))], DefinitionLine = 8 };
+        SymbolInfo first = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.Integer))], DefinitionLine = 4 };
+        SymbolInfo second = new() { Name = "describe", Kind = SymbolKind.Function, TypedParameters = [new SymbolParameter("value", new ScalarType(LiteralType.String))], DefinitionLine = 8 };
 
         string result = HoverMarkdownBuilder.Build([first, second], hoveredLine: 10);
 

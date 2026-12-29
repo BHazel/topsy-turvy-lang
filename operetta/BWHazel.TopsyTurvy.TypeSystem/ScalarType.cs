@@ -26,10 +26,10 @@ public sealed record ScalarType : TopsyTurvyType
     /// Initialises a new instance of the <see cref="ScalarType"/> record.
     /// </summary>
     /// <param name="kind">The kind of scalar.</param>
-    /// <exception cref="ArgumentException">The kind is not a scalar, being null, an array or a pointer.</exception>
+    /// <exception cref="ArgumentException">The kind is <see cref="LiteralType.Null"/>, which is not a scalar.</exception>
     public ScalarType(LiteralType kind)
     {
-        if (kind is LiteralType.Null or LiteralType.Array or LiteralType.Pointer)
+        if (kind is LiteralType.Null)
         {
             throw new ArgumentException($"'{kind}' is not a scalar type.", nameof(kind));
         }

@@ -36,7 +36,7 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         result.Name.ShouldBe("compute");
         result.Parameters.Count.ShouldBe(1);
         result.Parameters[0].Name.ShouldBe("x");
-        result.ReturnType.ShouldBe(LiteralType.Integer);
+        result.ReturnTypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         result.Body.Count.ShouldBe(1);
     }
 
@@ -51,8 +51,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "sumArray",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("nums", LegacyTypeKinds.ArrayOf(LiteralType.String, PlaceholderSpan), PlaceholderSpan)],
-            ReturnTypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+            Parameters = [new TypedParameter("nums", new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan }, Span = PlaceholderSpan }, PlaceholderSpan)],
+            ReturnTypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -60,10 +60,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         ProgramNode reconstructed = RoundTrip(WrapInProgram(function));
 
         FunctionDefinitionNode result = reconstructed.Statements.OfType<FunctionDefinitionNode>().Single();
-        result.Parameters[0].Type.ShouldBe(LiteralType.Array);
-        result.Parameters[0].ArrayElementType.ShouldBe(LiteralType.String);
-        result.ReturnType.ShouldBe(LiteralType.Array);
-        result.ReturnArrayElementType.ShouldBe(LiteralType.Integer);
+        result.Parameters[0].TypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
+        result.ReturnTypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -77,8 +75,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "locate",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.String, PlaceholderSpan), PlaceholderSpan)],
-            ReturnTypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+            Parameters = [new TypedParameter("target", new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan }, Span = PlaceholderSpan }, PlaceholderSpan)],
+            ReturnTypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -86,10 +84,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         ProgramNode reconstructed = RoundTrip(WrapInProgram(function));
 
         FunctionDefinitionNode result = reconstructed.Statements.OfType<FunctionDefinitionNode>().Single();
-        result.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
-        result.Parameters[0].PointeeType.ShouldBe(LiteralType.String);
-        result.ReturnType.ShouldBe(LiteralType.Pointer);
-        result.ReturnPointeeType.ShouldBe(LiteralType.Integer);
+        result.Parameters[0].TypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
+        result.ReturnTypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -102,7 +98,7 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
 
         ProgramNode reconstructed = RoundTrip(WrapInProgram(function));
 
-        reconstructed.Statements.OfType<FunctionDefinitionNode>().Single().ReturnType.ShouldBeNull();
+        reconstructed.Statements.OfType<FunctionDefinitionNode>().Single().ReturnTypeAnnotation.ShouldBeNull();
     }
 
     /// <summary>

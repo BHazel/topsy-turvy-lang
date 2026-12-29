@@ -228,7 +228,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
                     break;
                 case FunctionDefinitionNode function:
                     string qualifiedName = QualifyName(namespacePrefix, function.Name);
-                    functions.Add(this.BuildFunctionBody(qualifiedName, function.Parameters, function.ReturnType, function.ReturnArrayElementType, function.Body));
+                    functions.Add(this.BuildFunctionBody(qualifiedName, function.Parameters, ResolveReturnType(function), function.Body));
                     break;
                 default:
                     operaStatements.Add(statement);
@@ -236,7 +236,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             }
         }
 
-        functions.Add(this.BuildFunctionBody("Opera", [], LiteralType.Integer, null, operaStatements));
+        functions.Add(this.BuildFunctionBody("Opera", [], new ScalarType(LiteralType.Integer), operaStatements));
         return new UtopIRProgram(functions);
     }
 
@@ -289,7 +289,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             this.currentNamespace = fileNamespace;
             foreach (FunctionDefinitionNode function in functions)
             {
-                utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(fileNamespace, function.Name), function.Parameters, function.ReturnType, function.ReturnArrayElementType, function.Body));
+                utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(fileNamespace, function.Name), function.Parameters, ResolveReturnType(function), function.Body));
             }
         }
 
@@ -302,7 +302,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
                 case NamespaceDeclarationNode:
                     break;
                 case FunctionDefinitionNode function:
-                    utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(entryNamespace, function.Name), function.Parameters, function.ReturnType, function.ReturnArrayElementType, function.Body));
+                    utopIrFunctions.Add(this.BuildFunctionBody(QualifyName(entryNamespace, function.Name), function.Parameters, ResolveReturnType(function), function.Body));
                     break;
                 default:
                     operaStatements.Add(statement);
@@ -310,7 +310,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             }
         }
 
-        utopIrFunctions.Add(this.BuildFunctionBody("Opera", [], LiteralType.Integer, null, operaStatements));
+        utopIrFunctions.Add(this.BuildFunctionBody("Opera", [], new ScalarType(LiteralType.Integer), operaStatements));
         return new(new(utopIrFunctions), functionSourceFiles);
     }
 
@@ -409,7 +409,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     private void TransformDeclaration(DeclarationNode declaration, List<UtopIRInstruction> instructions, Dictionary<string, UtopIRType> declaredTypes)
     {
         UtopIRVariable target = new(declaration.Name);
-        UtopIRType type = this.MapType(declaration.Type);
+        UtopIRType type = this.MapType(TypeResolver.Resolve(declaration.TypeAnnotation));
         instructions.Add(new WelcomeInstruction(target, type));
         declaredTypes[declaration.Name] = type;
 
@@ -479,7 +479,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     private void TransformArrayDeclaration(ArrayDeclarationNode declaration, List<UtopIRInstruction> instructions, Dictionary<string, UtopIRType> declaredTypes)
     {
         UtopIRVariable target = new(declaration.Name);
-        UtopIRType elementType = this.MapType(declaration.ElementType);
+        UtopIRType elementType = this.MapType(TypeResolver.Resolve(declaration.TypeAnnotation.Element));
         UtopIROperand size = declaration.SizeExpression is not null
             ? this.TransformExpression(declaration.SizeExpression, instructions, declaredTypes)
             : new LiteralOperand(declaration.InitialValues.Count);
@@ -546,7 +546,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     private void TransformPointerDeclaration(PointerDeclarationNode declaration, List<UtopIRInstruction> instructions, Dictionary<string, UtopIRType> declaredTypes)
     {
         UtopIRVariable target = new(declaration.Name);
-        UtopIRType pointeeType = this.MapType(declaration.PointeeType);
+        UtopIRType pointeeType = this.MapType(TypeResolver.Resolve(declaration.TypeAnnotation.Pointee));
 
         instructions.Add(new WelcomeGallerypicInstruction(target, pointeeType));
         declaredTypes[declaration.Name] = UtopIRType.Pointer;
@@ -601,6 +601,10 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     /// Transforms a <see cref="ReturnNode"/> (<c>AND SO I FIND</c> or <c>MY DUTY IS PREMATURELY
     /// DISCHARGED.</c> inside a function body) into a <see cref="FindInstruction"/>.
     /// </summary>
+    /// <remarks>
+    /// The value is cast to the return type of the function when their types differ, so the emitted
+    /// <see cref="FindInstruction"/> never returns a mismatched-width value.
+    /// </remarks>
     /// <param name="returnNode">The function return statement to transform.</param>
     /// <param name="instructions">The instruction list being built.</param>
     /// <param name="declaredTypes">The map from variable name to its known <see cref="UtopIRType"/>, used for widening.</param>
@@ -611,8 +615,6 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             : this.TransformExpression(returnNode.Value, instructions, declaredTypes);
 
         if (value is not null
-            && returnNode.Value is not null
-            && this.NumericLiteralValue(returnNode.Value) is not null
             && this.currentReturnType is UtopIRType returnType
             && this.IsCastableType(returnType))
         {
@@ -1140,7 +1142,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             {
                 TypedParameter parameter = signature.Parameters[i];
                 UtopIROperand argument = this.TransformExpression(prefix.Arguments[i + 1], instructions, declaredTypes);
-                UtopIRType parameterType = this.MapType(parameter.Type);
+                UtopIRType parameterType = this.MapType(TypeResolver.Resolve(parameter.TypeAnnotation));
                 if (this.IsCastableType(parameterType))
                 {
                     UtopIRType argumentType = this.InferOperandType(argument, declaredTypes);
@@ -1148,12 +1150,12 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
                 }
 
                 instructions.Add(new PrenticeInstruction(argument));
-                parameterTypes.Add(this.MapTermType(parameter.Type, parameter.ArrayElementType));
+                parameterTypes.Add(this.MapTermType(TypeResolver.Resolve(parameter.TypeAnnotation)));
             }
 
-            UtopIRTermType? userReturnType = signature.ReturnType is null
-                ? null
-                : this.MapTermType(signature.ReturnType.Value, signature.ReturnArrayElementType);
+            UtopIRTermType? userReturnType = ResolveReturnType(signature) is TopsyTurvyType declaredReturnType
+                ? this.MapTermType(declaredReturnType)
+                : null;
             return (new FunctionReference(qualifiedName), parameterTypes, userReturnType);
         }
 
@@ -1173,12 +1175,12 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             }
 
             instructions.Add(new PrenticeInstruction(argument));
-            externalParameterTypes.Add(this.MapTermType(parameter.Type, parameter.ArrayElementType));
+            externalParameterTypes.Add(this.MapTermType(parameter.Type));
         }
 
         UtopIRTermType? externalReturnType = descriptor.ReturnType is null
             ? null
-            : this.MapTermType(descriptor.ReturnType.Value, descriptor.ReturnElementType);
+            : this.MapTermType(descriptor.ReturnType);
         return (new FunctionReference(descriptor.Name), externalParameterTypes, externalReturnType);
     }
 
@@ -1272,7 +1274,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         instructions.Add(new PrenticeInstruction(textOperand));
         instructions.Add(new PrenticeInstruction(new LiteralOperand(!print.SuppressNewline)));
-        IReadOnlyList<UtopIRTermType> parameterTypes = [.. descriptor.Parameters.Select(parameter => this.MapTermType(parameter.Type, parameter.ArrayElementType))];
+        IReadOnlyList<UtopIRTermType> parameterTypes = [.. descriptor.Parameters.Select(parameter => this.MapTermType(parameter.Type))];
         instructions.Add(new SummonInstruction(new FunctionReference(descriptor.Name), parameterTypes));
     }
 
@@ -1297,9 +1299,9 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         string temporaryVariableName = this.formatter.CreateName(UtopIRKeywords.Instructions.SummonFind, descriptor.Name);
         UtopIRVariable temporaryVariable = new(temporaryVariableName);
-        IReadOnlyList<UtopIRTermType> parameterTypes = [.. descriptor.Parameters.Select(parameter => this.MapTermType(parameter.Type, parameter.ArrayElementType))];
+        IReadOnlyList<UtopIRTermType> parameterTypes = [.. descriptor.Parameters.Select(parameter => this.MapTermType(parameter.Type))];
         instructions.Add(new SummonFindInstruction(temporaryVariable, new FunctionReference(descriptor.Name), parameterTypes));
-        declaredTypes[temporaryVariableName] = this.MapType(descriptor.ReturnType!.Value);
+        declaredTypes[temporaryVariableName] = this.MapType(descriptor.ReturnType!);
 
         instructions.Add(new AppointInstruction(new UtopIRVariable(input.Target), new VariableOperand(temporaryVariable)));
     }
@@ -1429,23 +1431,32 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     /// Maps a Topsy Turvy parameter/return type to the corresponding <see cref="UtopIRTermType"/>,
     /// valid in a <c>term</c>/<c>finds</c> signature position.
     /// </summary>
-    /// <param name="type">The Topsy Turvy literal type to map.</param>
-    /// <param name="arrayElementType">The declared element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>; otherwise ignored.</param>
+    /// <param name="type">The Topsy Turvy type to map.</param>
     /// <returns>The corresponding <see cref="UtopIRTermType"/>.</returns>
     /// <remarks>
     /// A pointer is deliberately rejected here: <see cref="UtopIRTermType"/> can only express an array element
     /// type, so UtopIR has no syntax yet for a pointer-typed <c>term</c> or <c>finds</c>.  Every parameter and
     /// return position passes through this method, so this is the one place the limitation is enforced.
     /// </remarks>
-    /// <exception cref="NotSupportedException">Thrown when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</exception>
-    private UtopIRTermType MapTermType(LiteralType type, LiteralType? arrayElementType) =>
+    /// <exception cref="NotSupportedException">Thrown when <paramref name="type"/> is a <see cref="PointerType"/>.</exception>
+    private UtopIRTermType MapTermType(TopsyTurvyType type) =>
         type switch
         {
-            LiteralType.Pointer => throw new NotSupportedException(
+            PointerType => throw new NotSupportedException(
                 "A pointer-typed function parameter or return value cannot yet be expressed in UtopIR."),
-            LiteralType.Array => new UtopIRTermType(UtopIRType.Array, this.MapType(arrayElementType!.Value)),
+            ArrayType array => new UtopIRTermType(UtopIRType.Array, this.MapType(array.Element)),
             _ => new UtopIRTermType(this.MapType(type))
         };
+
+    /// <summary>
+    /// Resolves the declared return type of a function.
+    /// </summary>
+    /// <param name="function">The function.</param>
+    /// <returns>The return type, or <c>null</c> for a void function.</returns>
+    private static TopsyTurvyType? ResolveReturnType(FunctionDefinitionNode function) =>
+        function.ReturnTypeAnnotation is null
+            ? null
+            : TypeResolver.Resolve(function.ReturnTypeAnnotation);
 
     /// <summary>
     /// Builds one <see cref="UtopIRFunctionDefinition"/> with a new scope for its parameters, then
@@ -1457,14 +1468,12 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     /// <param name="qualifiedName">The fully-qualified name of the function, without the <c>&amp;</c> prefix.</param>
     /// <param name="parameters">The declared parameters of the function.</param>
     /// <param name="returnType">The declared return type of the function, or <c>null</c> for a void function.</param>
-    /// <param name="returnArrayElementType">The declared element type, when <paramref name="returnType"/> is <see cref="LiteralType.Array"/>; otherwise <c>null</c>.</param>
     /// <param name="bodyStatements">The statements making up the function body.</param>
     /// <returns>The transformed <see cref="UtopIRFunctionDefinition"/>.</returns>
     private UtopIRFunctionDefinition BuildFunctionBody(
         string qualifiedName,
         IReadOnlyList<TypedParameter> parameters,
-        LiteralType? returnType,
-        LiteralType? returnArrayElementType,
+        TopsyTurvyType? returnType,
         IReadOnlyList<Statement> bodyStatements)
     {
         this.arrayElementTypes = [];
@@ -1477,7 +1486,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         List<UtopIRInstruction> body = [];
         foreach (TypedParameter parameter in parameters)
         {
-            UtopIRTermType parameterType = this.MapTermType(parameter.Type, parameter.ArrayElementType);
+            UtopIRTermType parameterType = this.MapTermType(TypeResolver.Resolve(parameter.TypeAnnotation));
             utopirParameters.Add(new UtopIRFunctionParameter(parameterType, parameter.Name));
             declaredTypes[parameter.Name] = parameterType.Type;
 
@@ -1501,7 +1510,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         UtopIRTermType? mappedReturnType = returnType is null
             ? null
-            : this.MapTermType(returnType.Value, returnArrayElementType);
+            : this.MapTermType(returnType);
         this.currentReturnType = mappedReturnType?.Type;
 
         foreach (Statement statement in bodyStatements)
@@ -1919,7 +1928,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     private VariableOperand TransformCast(ExpressionCastNode cast, List<UtopIRInstruction> instructions, Dictionary<string, UtopIRType> declaredTypes)
     {
         UtopIROperand value = this.TransformExpression(cast.Expression, instructions, declaredTypes);
-        UtopIRType targetType = this.MapType(cast.NewType);
+        UtopIRType targetType = this.MapType(TypeResolver.Resolve(cast.TypeAnnotation));
 
         string temporaryVariableName = this.formatter.CreateName(UtopIRKeywords.Instructions.Were, this.OperandName(value), targetType.ToString().ToLowerInvariant());
         UtopIRVariable temporaryVariable = new(temporaryVariableName);
@@ -2434,6 +2443,19 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     };
 
     /// <summary>
+    /// Maps a Topsy Turvy type to the corresponding <see cref="UtopIRType"/>, without any element type.
+    /// </summary>
+    /// <param name="type">The type to map.</param>
+    /// <returns>The corresponding <see cref="UtopIRType"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="type"/> has no UtopIR equivalent.</exception>
+    private UtopIRType MapType(TopsyTurvyType type) => type switch
+    {
+        ScalarType scalar => this.MapType(scalar.Kind),
+        ArrayType => UtopIRType.Array,
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, $"Type '{type.DisplayName}' has no UtopIR equivalent.")
+    };
+
+    /// <summary>
     /// Maps a Topsy Turvy <see cref="LiteralType"/> to the corresponding <see cref="UtopIRType"/>.
     /// </summary>
     /// <param name="type">The Topsy Turvy literal type to map.</param>
@@ -2454,7 +2476,6 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         LiteralType.Boolean => UtopIRType.Decree,
         LiteralType.Char => UtopIRType.Stitch,
         LiteralType.String => UtopIRType.Yarn,
-        LiteralType.Array => UtopIRType.Array,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, $"LiteralType '{type}' has no UtopIR equivalent.")
     };
 
@@ -2577,7 +2598,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         PrefixExpressionNode prefix when prefix.Operator is Operator.TranspositionUp or Operator.TranspositionDown => this.InferExpressionType(prefix.Arguments[0], declaredTypes),
         PrefixExpressionNode prefix when this.IsComparisonOperator(prefix.Operator) || this.IsLogicalOperator(prefix.Operator) => UtopIRType.Decree,
         PrefixExpressionNode prefix when this.IsArithmeticOperator(prefix.Operator) || this.IsBitwiseOperator(prefix.Operator) => this.CombineOperandTypes(prefix.Arguments[0], this.InferExpressionType(prefix.Arguments[0], declaredTypes), prefix.Arguments[1], this.InferExpressionType(prefix.Arguments[1], declaredTypes)),
-        ExpressionCastNode cast => this.MapType(cast.NewType),
+        ExpressionCastNode cast => this.MapType(TypeResolver.Resolve(cast.TypeAnnotation)),
         _ => throw new NotSupportedException($"Expression type '{expression.GetType().Name}' has no inferable type.")
     };
 }

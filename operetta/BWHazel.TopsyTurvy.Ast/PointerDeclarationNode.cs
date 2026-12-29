@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -77,12 +76,6 @@ public class PointerDeclarationNode : Statement
     /// Gets or initialises the type of the pointer.
     /// </summary>
     public required PointerTypeAnnotation TypeAnnotation { get; init; }
-
-    /// <summary>
-    /// Gets the pointee kind of the pointer.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType PointeeType => LegacyTypeKinds.KindOf(this.TypeAnnotation.Pointee);
 
     /// <summary>
     /// Gets or initialises a value indicating whether this pointer declaration is a constant.

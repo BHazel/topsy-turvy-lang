@@ -1,6 +1,7 @@
 using System.Linq;
 using BWHazel.TopsyTurvy.Analysis;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Parser;
 
 namespace BWHazel.TopsyTurvy.Tests.Analysis;
@@ -53,7 +54,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Program.ShouldNotBeNull();
         DeclarationNode declaration = result.Program!.Statements.OfType<DeclarationNode>().First();
         declaration.Name.ShouldBe("x");
-        declaration.Type.ShouldBe(LiteralType.Integer);
+        declaration.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         ((LiteralNode)declaration.InitialValue!).Value.ShouldBe(5);
     }
 
@@ -71,7 +72,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         DeclarationNode declaration = result.Program!.Statements.OfType<DeclarationNode>().First();
         declaration.IsConstant.ShouldBeTrue();
-        declaration.Type.ShouldBe(LiteralType.Double);
+        declaration.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Double);
     }
 
     /// <summary>
@@ -179,7 +180,7 @@ public class TopsyTurvyCodeGeneratorTests
         FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
         functionDefinition.Name.ShouldBe("add");
         functionDefinition.Parameters.Count.ShouldBe(2);
-        functionDefinition.ReturnType.ShouldBe(LiteralType.Integer);
+        functionDefinition.ReturnTypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -203,8 +204,7 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
-        functionDefinition.Parameters[0].Type.ShouldBe(LiteralType.Array);
-        functionDefinition.Parameters[0].ArrayElementType.ShouldBe(LiteralType.Integer);
+        functionDefinition.Parameters[0].TypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -228,8 +228,7 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
-        functionDefinition.ReturnType.ShouldBe(LiteralType.Array);
-        functionDefinition.ReturnArrayElementType.ShouldBe(LiteralType.Integer);
+        functionDefinition.ReturnTypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -253,10 +252,8 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
-        functionDefinition.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
-        functionDefinition.Parameters[0].PointeeType.ShouldBe(LiteralType.String);
-        functionDefinition.ReturnType.ShouldBe(LiteralType.Pointer);
-        functionDefinition.ReturnPointeeType.ShouldBe(LiteralType.Integer);
+        functionDefinition.Parameters[0].TypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
+        functionDefinition.ReturnTypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -321,7 +318,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         ArrayDeclarationNode arrayDeclaration = result.Program!.Statements.OfType<ArrayDeclarationNode>().First();
         arrayDeclaration.Name.ShouldBe("arr");
-        arrayDeclaration.ElementType.ShouldBe(LiteralType.Integer);
+        arrayDeclaration.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         arrayDeclaration.InitialValues.Count.ShouldBe(3);
     }
 
@@ -353,7 +350,7 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         DeclarationNode declaration = result.Program!.Statements.OfType<DeclarationNode>().First();
-        declaration.Type.ShouldBe(expectedType);
+        declaration.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(expectedType);
     }
 
     /// <summary>
@@ -369,7 +366,7 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         DeclarationNode declaration = result.Program!.Statements.OfType<DeclarationNode>().First();
-        declaration.Type.ShouldBe(LiteralType.Char);
+        declaration.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Char);
         ((LiteralNode)declaration.InitialValue!).Value.ShouldBe('c');
     }
 
@@ -1059,7 +1056,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         ArrayDeclarationNode arrayDeclaration = result.Program!.Statements.OfType<ArrayDeclarationNode>().First();
         arrayDeclaration.Name.ShouldBe("arr");
-        arrayDeclaration.ElementType.ShouldBe(LiteralType.Integer);
+        arrayDeclaration.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         arrayDeclaration.InitialValues.Count.ShouldBe(0);
     }
 
@@ -1169,7 +1166,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         ExpressionStatement castStatement = result.Program!.Statements.OfType<ExpressionStatement>().First();
         ExpressionCastNode cast = (ExpressionCastNode)castStatement.Expression;
-        cast.NewType.ShouldBe(LiteralType.Double);
+        cast.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Double);
     }
 
     /// <summary>
@@ -1263,7 +1260,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         FunctionDefinitionNode functionDefinition = result.Program!.Statements.OfType<FunctionDefinitionNode>().First();
         functionDefinition.Name.ShouldBe("announce");
-        functionDefinition.ReturnType.ShouldBeNull();
+        functionDefinition.ReturnTypeAnnotation.ShouldBeNull();
         functionDefinition.Parameters.Count.ShouldBe(1);
     }
 
@@ -1420,7 +1417,7 @@ public class TopsyTurvyCodeGeneratorTests
         result.Diagnostics.ShouldBeEmpty();
         PointerDeclarationNode pointerDeclaration = result.Program!.Statements.OfType<PointerDeclarationNode>().First();
         pointerDeclaration.Name.ShouldBe("ptr");
-        pointerDeclaration.PointeeType.ShouldBe(LiteralType.Integer);
+        pointerDeclaration.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
         AddressOfExpressionNode addressOf = (AddressOfExpressionNode)pointerDeclaration.InitialValue!;
         addressOf.VariableName.ShouldBe("num");
     }
@@ -1438,7 +1435,7 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         PointerDeclarationNode pointerDeclaration = result.Program!.Statements.OfType<PointerDeclarationNode>().First();
-        pointerDeclaration.PointeeType.ShouldBe(LiteralType.String);
+        pointerDeclaration.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
         pointerDeclaration.InitialValue.ShouldBeNull();
     }
 

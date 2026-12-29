@@ -43,8 +43,6 @@ public class TopsyTurvyTypeTests
     /// <param name="kind">The rejected kind.</param>
     [Theory]
     [InlineData(LiteralType.Null)]
-    [InlineData(LiteralType.Array)]
-    [InlineData(LiteralType.Pointer)]
     public void ScalarType_NonScalarKind_Throws(LiteralType kind)
     {
         Action create = () => _ = new ScalarType(kind);

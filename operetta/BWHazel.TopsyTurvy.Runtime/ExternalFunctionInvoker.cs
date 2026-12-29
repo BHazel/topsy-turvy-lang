@@ -89,7 +89,7 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
 
         return descriptor.ReturnType is null
             ? null
-            : WrapReturnValue(result, descriptor.ReturnType.Value, descriptor.ReturnElementType);
+            : WrapReturnValue(result, descriptor.ReturnType);
     }
 
     /// <summary>
@@ -102,7 +102,7 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the argument type is not the parameter type and is not a widening conversion to it.</exception>
     private static object ConvertArgument(TopsyTurvyValue argument, BoundParameter parameter, string functionName)
     {
-        if (parameter.Type == LiteralType.Array)
+        if (parameter.Type is ArrayType)
         {
             return ConvertArrayArgument(argument, parameter, functionName);
         }
@@ -110,7 +110,7 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
         return ConvertValue(
             argument,
             parameter.Type,
-            $"Function '{functionName}' expects parameter '{parameter.Name}' to be {LiteralTypeNames.ToDisplayName(parameter.Type)}, got {LiteralTypeNames.ToDisplayName(argument.LiteralType)}.");
+            $"Function '{functionName}' expects parameter '{parameter.Name}' to be {parameter.Type.DisplayName}, got {argument.DisplayName}.");
     }
 
     /// <summary>
@@ -132,15 +132,15 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
         Justification = "The element type always comes from the ClrTypeMap fixed, closed set of scalar CLR types, never an arbitrary caller-supplied type, so Array.CreateInstance here is safe in practice; a genuine Native AOT publish of this path is not exercised today since no Standard Library function has an array parameter yet, and Embedded is explicitly out of scope for external library support.")]
     private static object ConvertArrayArgument(TopsyTurvyValue argument, BoundParameter parameter, string functionName)
     {
-        if (argument.LiteralType != LiteralType.Array)
+        if (!argument.IsArray)
         {
             throw new TopsyTurvyRuntimeException(
-                $"Function '{functionName}' expects parameter '{parameter.Name}' to be {LiteralTypeNames.ToDisplayName(parameter.Type)}, got {LiteralTypeNames.ToDisplayName(argument.LiteralType)}.");
+                $"Function '{functionName}' expects parameter '{parameter.Name}' to be {parameter.Type.DisplayName}, got {argument.DisplayName}.");
         }
 
         List<TopsyTurvyValue> elements = (List<TopsyTurvyValue>)argument.RawValue!;
         Type elementClrType = parameter.ClrType.GetElementType()!;
-        LiteralType elementType = parameter.ArrayElementType!.Value;
+        TopsyTurvyType elementType = ((ArrayType)parameter.Type).Element;
         Array clrArray = Array.CreateInstance(elementClrType, elements.Count);
 
         for (int i = 0; i < elements.Count; i++)
@@ -148,7 +148,7 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
             object elementValue = ConvertValue(
                 elements[i],
                 elementType,
-                $"Function '{functionName}' expects element {i} of parameter '{parameter.Name}' to be {LiteralTypeNames.ToDisplayName(elementType)}, got {LiteralTypeNames.ToDisplayName(elements[i].LiteralType)}.");
+                $"Function '{functionName}' expects element {i} of parameter '{parameter.Name}' to be {elementType.DisplayName}, got {elements[i].DisplayName}.");
 
             clrArray.SetValue(elementValue, i);
         }
@@ -165,22 +165,22 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
     /// <param name="errorMessage">The message to use if the conversion is not exact or widening.</param>
     /// <returns>The converted CLR value.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the value type is not the target type and is not a widening conversion to it.</exception>
-    private static object ConvertValue(TopsyTurvyValue value, LiteralType targetType, string errorMessage)
+    private static object ConvertValue(TopsyTurvyValue value, TopsyTurvyType targetType, string errorMessage)
     {
-        if (value.LiteralType == targetType)
+        if (value.RawValue is not null && value.Type == targetType)
         {
-            return value.RawValue!;
+            return value.RawValue;
         }
 
-        if (value.LiteralType == LiteralType.Null
+        if (value.RawValue is null
+            || targetType is not ScalarType scalarTarget
             || !TypeRules.IsNumeric(value.Type)
-            || targetType is LiteralType.Array or LiteralType.Pointer or LiteralType.Null
-            || !TypeRules.IsAssignableFrom(new ScalarType(targetType), value.Type))
+            || !TypeRules.IsAssignableFrom(targetType, value.Type))
         {
             throw new TopsyTurvyRuntimeException(errorMessage);
         }
 
-        return value.CastTo(targetType).RawValue!;
+        return value.CastTo(scalarTarget.Kind).RawValue!;
     }
 
     /// <summary>
@@ -188,25 +188,28 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
     /// </summary>
     /// <param name="clrValue">The raw CLR return value.</param>
     /// <param name="returnType">The Topsy Turvy type to wrap it as.</param>
-    /// <param name="arrayElementType">The element type when <paramref name="returnType"/> is <see cref="LiteralType.Array"/>, otherwise <c>null</c>.</param>
     /// <returns>The wrapped value.</returns>
-    private static TopsyTurvyValue WrapReturnValue(object? clrValue, LiteralType returnType, LiteralType? arrayElementType) => returnType switch
+    private static TopsyTurvyValue WrapReturnValue(object? clrValue, TopsyTurvyType returnType) => returnType switch
     {
-        LiteralType.Integer => TopsyTurvyValue.Integer((int)clrValue!),
-        LiteralType.Long => TopsyTurvyValue.Long((long)clrValue!),
-        LiteralType.Short => TopsyTurvyValue.Short((short)clrValue!),
-        LiteralType.SignedByte => TopsyTurvyValue.SignedByte((sbyte)clrValue!),
-        LiteralType.UnsignedInteger => TopsyTurvyValue.UnsignedInteger((uint)clrValue!),
-        LiteralType.UnsignedLong => TopsyTurvyValue.UnsignedLong((ulong)clrValue!),
-        LiteralType.UnsignedShort => TopsyTurvyValue.UnsignedShort((ushort)clrValue!),
-        LiteralType.Byte => TopsyTurvyValue.Byte((byte)clrValue!),
-        LiteralType.Double => TopsyTurvyValue.Double((double)clrValue!),
-        LiteralType.Single => TopsyTurvyValue.Single((float)clrValue!),
-        LiteralType.String => TopsyTurvyValue.String((string)clrValue!),
-        LiteralType.Char => TopsyTurvyValue.Char((char)clrValue!),
-        LiteralType.Boolean => TopsyTurvyValue.Boolean((bool)clrValue!),
-        LiteralType.Array => WrapArrayReturnValue((Array)clrValue!, arrayElementType!.Value),
-        _ => throw new TopsyTurvyRuntimeException($"Function returned an unsupported type: {returnType}.")
+        ArrayType array => WrapArrayReturnValue((Array)clrValue!, array.Element),
+        ScalarType scalar => scalar.Kind switch
+        {
+            LiteralType.Integer => TopsyTurvyValue.Integer((int)clrValue!),
+            LiteralType.Long => TopsyTurvyValue.Long((long)clrValue!),
+            LiteralType.Short => TopsyTurvyValue.Short((short)clrValue!),
+            LiteralType.SignedByte => TopsyTurvyValue.SignedByte((sbyte)clrValue!),
+            LiteralType.UnsignedInteger => TopsyTurvyValue.UnsignedInteger((uint)clrValue!),
+            LiteralType.UnsignedLong => TopsyTurvyValue.UnsignedLong((ulong)clrValue!),
+            LiteralType.UnsignedShort => TopsyTurvyValue.UnsignedShort((ushort)clrValue!),
+            LiteralType.Byte => TopsyTurvyValue.Byte((byte)clrValue!),
+            LiteralType.Double => TopsyTurvyValue.Double((double)clrValue!),
+            LiteralType.Single => TopsyTurvyValue.Single((float)clrValue!),
+            LiteralType.String => TopsyTurvyValue.String((string)clrValue!),
+            LiteralType.Char => TopsyTurvyValue.Char((char)clrValue!),
+            LiteralType.Boolean => TopsyTurvyValue.Boolean((bool)clrValue!),
+            _ => throw new TopsyTurvyRuntimeException($"Function returned an unsupported type: {scalar.Kind}.")
+        },
+        _ => throw new TopsyTurvyRuntimeException($"Function returned an unsupported type: {returnType.DisplayName}.")
     };
 
     /// <summary>
@@ -215,14 +218,14 @@ public sealed class ExternalFunctionInvoker(BindingCatalogue catalogue)
     /// <param name="clrArray">The CLR array returned by the bound method.</param>
     /// <param name="elementType">The Topsy Turvy type of each element.</param>
     /// <returns>The wrapped array value.</returns>
-    private static TopsyTurvyValue WrapArrayReturnValue(Array clrArray, LiteralType elementType)
+    private static TopsyTurvyValue WrapArrayReturnValue(Array clrArray, TopsyTurvyType elementType)
     {
         List<TopsyTurvyValue> elements = new(clrArray.Length);
         foreach (object? element in clrArray)
         {
-            elements.Add(WrapReturnValue(element, elementType, null));
+            elements.Add(WrapReturnValue(element, elementType));
         }
 
-        return TopsyTurvyValue.Array(elements, DeclaredTypes.From(elementType, elementType: null, pointeeType: null));
+        return TopsyTurvyValue.Array(elements, elementType);
     }
 }

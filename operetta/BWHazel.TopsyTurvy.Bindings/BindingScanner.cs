@@ -6,6 +6,7 @@ using System.Reflection;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Sdk.Interop.Bindings;
 using BWHazel.TopsyTurvy.Sdk.Interop.IO;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Bindings;
 
@@ -145,18 +146,7 @@ public static class BindingScanner
                     $"Bound method '{method.DeclaringType?.FullName}.{method.Name}' has a bound parameter '{clrParameter.Name}' after a host-injected parameter; host-injected parameters must trail.");
             }
 
-            LiteralType parameterType;
-            LiteralType? parameterElementType = null;
-            if (ClrTypeMap.TryGetArrayElementLiteralType(clrParameter.ParameterType, out LiteralType arrayElementType))
-            {
-                parameterType = LiteralType.Array;
-                parameterElementType = arrayElementType;
-            }
-            else if (ClrTypeMap.TryGetLiteralType(clrParameter.ParameterType, out LiteralType mappedParameterType))
-            {
-                parameterType = mappedParameterType;
-            }
-            else
+            if (!ClrTypeMap.TryGetTopsyTurvyType(clrParameter.ParameterType, out TopsyTurvyType? parameterType))
             {
                 throw new BindingCatalogueException(
                     $"Bound method '{method.DeclaringType?.FullName}.{method.Name}' has a parameter '{clrParameter.Name}' of unmapped type '{clrParameter.ParameterType}'.");
@@ -169,27 +159,14 @@ public static class BindingScanner
                     $"Bound method '{method.DeclaringType?.FullName}.{method.Name}' has an invalid parameter name '{parameterName}'.");
             }
 
-            parameters.Add(new(parameterName, parameterType, clrParameter.ParameterType, parameterElementType));
+            parameters.Add(new(parameterName, parameterType, clrParameter.ParameterType));
         }
 
-        LiteralType? returnType = null;
-        LiteralType? returnElementType = null;
-        if (method.ReturnType != typeof(void))
+        TopsyTurvyType? returnType = null;
+        if (method.ReturnType != typeof(void) && !ClrTypeMap.TryGetTopsyTurvyType(method.ReturnType, out returnType))
         {
-            if (ClrTypeMap.TryGetArrayElementLiteralType(method.ReturnType, out LiteralType arrayReturnElementType))
-            {
-                returnType = LiteralType.Array;
-                returnElementType = arrayReturnElementType;
-            }
-            else if (ClrTypeMap.TryGetLiteralType(method.ReturnType, out LiteralType mappedReturnType))
-            {
-                returnType = mappedReturnType;
-            }
-            else
-            {
-                throw new BindingCatalogueException(
-                    $"Bound method '{method.DeclaringType?.FullName}.{method.Name}' has an unmapped return type '{method.ReturnType}'.");
-            }
+            throw new BindingCatalogueException(
+                $"Bound method '{method.DeclaringType?.FullName}.{method.Name}' has an unmapped return type '{method.ReturnType}'.");
         }
 
         string? qualifiedNamespace = JoinNamespace(method, binding.Namespace);
@@ -202,8 +179,7 @@ public static class BindingScanner
             binding.KeywordAnalogue,
             hostInjectedParameterCount,
             parameters,
-            returnType,
-            returnElementType);
+            returnType);
     }
 
     /// <summary>

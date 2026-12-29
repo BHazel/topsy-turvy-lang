@@ -128,8 +128,8 @@ internal sealed class TypeCheckVisitor
         {
             string functionKey = QualifyName(functionDescriptor.Namespace, functionDescriptor.Name);
             FunctionSignature signature = new(
-                [.. functionDescriptor.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, pointeeType: null))],
-                DeclaredTypes.FromReturn(functionDescriptor.ReturnType, functionDescriptor.ReturnElementType, pointeeType: null));
+                [.. functionDescriptor.Parameters.Select(static parameter => parameter.Type)],
+                functionDescriptor.ReturnType ?? new VoidType());
 
             bool shadowedByTopsyTurvyFunction = this.model.GetFunctionSignatures(functionKey)
                 .Any(existing => existing.HasSameParameterTypes(signature));
@@ -330,7 +330,7 @@ internal sealed class TypeCheckVisitor
     /// <param name="node">The variable declaration node to check.</param>
     private void CheckDeclaration(DeclarationNode node)
     {
-        if (node.Type == LiteralType.Null)
+        if (node.TypeAnnotation is ScalarTypeAnnotation { Kind: LiteralType.Null })
         {
             this.Error("AS A NAUGHT is not a valid type annotation.  A concrete type must be specified.", node.Span);
             return;
@@ -367,7 +367,7 @@ internal sealed class TypeCheckVisitor
     /// </remarks>
     private void CheckArrayDeclaration(ArrayDeclarationNode node)
     {
-        if (node.ElementType == LiteralType.Null)
+        if (node.TypeAnnotation.Element is ScalarTypeAnnotation { Kind: LiteralType.Null })
         {
             this.Error("A LITTLE LIST OF NAUGHT is not a valid array type.  A concrete element type must be specified.", node.Span);
             return;
@@ -420,7 +420,7 @@ internal sealed class TypeCheckVisitor
     /// <param name="node">The pointer declaration node to check.</param>
     private void CheckPointerDeclaration(PointerDeclarationNode node)
     {
-        if (node.PointeeType == LiteralType.Null)
+        if (node.TypeAnnotation.Pointee is ScalarTypeAnnotation { Kind: LiteralType.Null })
         {
             this.Error(
                 $"A {Keywords.TypeNames.GalleryPictureOf} {Keywords.TypeNames.Naught} is not a valid pointer type.  A concrete pointee type must be specified.",
@@ -887,14 +887,14 @@ internal sealed class TypeCheckVisitor
         this.PushScope();
         this.functionReturnTypeStack.Push(ResolveReturnType(node.ReturnTypeAnnotation));
 
-        if (node.ReturnType == LiteralType.Pointer && node.ReturnPointeeType is null or LiteralType.Null)
+        if (node.ReturnTypeAnnotation is PointerTypeAnnotation { Pointee: ScalarTypeAnnotation { Kind: LiteralType.Null } })
         {
             this.Error(
                 $"A {Keywords.TypeNames.GalleryPictureOf} {Keywords.TypeNames.Naught} is not a valid return type for '{node.Name}'.  A concrete pointee type must be specified.",
                 node.Span);
         }
 
-        if (node.ReturnType == LiteralType.Array && node.ReturnArrayElementType is null or LiteralType.Null)
+        if (node.ReturnTypeAnnotation is ArrayTypeAnnotation { Element: ScalarTypeAnnotation { Kind: LiteralType.Null } })
         {
             this.Error(
                 $"A LITTLE LIST OF NAUGHT is not a valid return type for '{node.Name}'.  A concrete element type must be specified.",
@@ -905,13 +905,13 @@ internal sealed class TypeCheckVisitor
         {
             this.DeclareSymbol(parameter.Name, TypeResolver.Resolve(parameter.TypeAnnotation));
 
-            if (parameter.Type == LiteralType.Pointer && parameter.PointeeType is null or LiteralType.Null)
+            if (parameter.TypeAnnotation is PointerTypeAnnotation { Pointee: ScalarTypeAnnotation { Kind: LiteralType.Null } })
             {
                 this.Error(
                     $"A {Keywords.TypeNames.GalleryPictureOf} {Keywords.TypeNames.Naught} is not a valid pointer type for parameter '{parameter.Name}'.  A concrete pointee type must be specified.",
                     parameter.Span);
             }
-            else if (parameter.Type == LiteralType.Array && parameter.ArrayElementType is null or LiteralType.Null)
+            else if (parameter.TypeAnnotation is ArrayTypeAnnotation { Element: ScalarTypeAnnotation { Kind: LiteralType.Null } })
             {
                 this.Error(
                     $"A LITTLE LIST OF NAUGHT is not a valid array type for parameter '{parameter.Name}'.  A concrete element type must be specified.",
@@ -972,7 +972,9 @@ internal sealed class TypeCheckVisitor
     /// <param name="node">The literal node to infer the type of.</param>
     /// <returns>The inferred type of the literal node.</returns>
     private static TopsyTurvyType InferLiteralNode(LiteralNode node) =>
-        DeclaredTypes.From(node.Type, elementType: null, pointeeType: null);
+        node.Type == LiteralType.Null
+            ? new NullType()
+            : new ScalarType(node.Type);
 
     /// <summary>
     /// Infers the type of an identifier node.
@@ -1666,7 +1668,9 @@ internal sealed class TypeCheckVisitor
             return;
         }
 
-        TopsyTurvyType caseType = DeclaredTypes.From(caseKind.Value, elementType: null, pointeeType: null);
+        TopsyTurvyType caseType = caseKind.Value == LiteralType.Null
+            ? new NullType()
+            : new ScalarType(caseKind.Value);
         if (!TypeRules.IsAssignableFrom(switchType, caseType))
         {
             this.Error(

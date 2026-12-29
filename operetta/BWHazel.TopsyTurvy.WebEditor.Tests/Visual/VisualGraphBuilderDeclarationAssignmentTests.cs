@@ -148,7 +148,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             InitialValue = new AddressOfExpressionNode { VariableName = "Number", Span = PlaceholderSpan },
             Span = PlaceholderSpan,
         };
@@ -169,7 +169,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Span = PlaceholderSpan,
         };
 
@@ -188,7 +188,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             IsConstant = true,
             Span = PlaceholderSpan,
         };
@@ -208,7 +208,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Span = PlaceholderSpan,
         };
 

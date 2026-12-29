@@ -8,6 +8,7 @@
 @using Blazor.Diagrams.Core.Models;
 @using Blazor.Diagrams.Core.Models.Base;
 @using BWHazel.TopsyTurvy.Ast
+@using BWHazel.TopsyTurvy.TypeSystem
 @using BWHazel.TopsyTurvy.WebEditor.Visual
 
 @namespace BWHazel.TopsyTurvy.WebEditor.Components.VisualEditor
@@ -99,25 +100,25 @@ The node layout is a vertical stack of rows:
                 <MudTextField T="string" Label="Name" Value="@this.Node.SymbolIdentifierNodeName"
                     ValueChanged="@(v => this.OnPropertyChanged(() => this.Node.SymbolIdentifierNodeName = v))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudSelect T="LiteralType?" Label="Type" Value="@this.Node.NodeLiteralType"
-                    ValueChanged="@(v => this.OnPropertyChanged(() => this.Node.NodeLiteralType = v))"
+                <MudSelect T="TopsyTurvyType" Label="Type" Value="@(VisualTypes.Outer(this.Node.NodeType))"
+                    ValueChanged="@(v => this.OnPropertyChanged(() => this.Node.NodeType = v))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(t => t != LiteralType.Null))
+                    @foreach (TopsyTurvyType choice in VisualTypes.Including(VisualTypes.DeclarableTypes, this.Node.NodeType))
                     {
-                        <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                            @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                        <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                            @choice.DisplayName
                         </MudSelectItem>
                     }
                 </MudSelect>
-                @if (this.Node.NodeLiteralType == LiteralType.Array)
+                @if (this.Node.NodeType is ArrayType)
                 {
-                    <MudSelect T="LiteralType?" Label="Element Type" Value="@this.Node.ArrayElementLiteralType"
-                        ValueChanged="@(v => this.OnPropertyChanged(() => this.Node.ArrayElementLiteralType = v))"
+                    <MudSelect T="TopsyTurvyType" Label="Element Type" Value="@(VisualTypes.Element(this.Node.NodeType))"
+                        ValueChanged="@(v => this.OnPropertyChanged(() => this.Node.NodeType = new ArrayType(v ?? new ErrorType())))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
@@ -131,15 +132,15 @@ The node layout is a vertical stack of rows:
                         Size="MudBlazor.Size.Small"
                         OnClick="@this.AddArrayElementPort">Add Victim</MudButton>
                 }
-                @if (this.Node.NodeLiteralType == LiteralType.Pointer)
+                @if (this.Node.NodeType is PointerType)
                 {
-                    <MudSelect T="LiteralType?" Label="Pointee Type" Value="@this.Node.PointerPointeeLiteralType"
-                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.PointerPointeeLiteralType = value))"
+                    <MudSelect T="TopsyTurvyType" Label="Pointee Type" Value="@(VisualTypes.Pointee(this.Node.NodeType))"
+                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.NodeType = new PointerType(value ?? new ErrorType())))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array && type != LiteralType.Pointer))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
@@ -254,18 +255,18 @@ The node layout is a vertical stack of rows:
             }
             else if (this.Node.StatementType == "ExpressionCastNode")
             {
-                <MudSelect T="LiteralType?" Label="Cast To" Value="@this.Node.NodeLiteralType"
+                <MudSelect T="TopsyTurvyType" Label="Cast To" Value="@(this.Node.NodeType)"
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
-                        this.Node.NodeLiteralType = value;
-                        string typeLabel = value.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(value.Value, out string? kw) ? kw : value?.ToString() ?? "?";
+                        this.Node.NodeType = value;
+                        string typeLabel = value?.DisplayName ?? "?";
                         this.Node.Subtitle = $"→ {typeLabel}";
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array))
+                    @foreach (TopsyTurvyType choice in VisualTypes.Including(VisualTypes.ScalarTypes, this.Node.NodeType))
                     {
-                        <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                            @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                        <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                            @choice.DisplayName
                         </MudSelectItem>
                     }
                 </MudSelect>
@@ -279,63 +280,63 @@ The node layout is a vertical stack of rows:
                         this.UpdateFunctionSubtitle();
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudCheckBox T="bool" Label="Void" Value="@(this.Node.NodeLiteralType is null)"
+                <MudCheckBox T="bool" Label="Void" Value="@(this.Node.NodeType is null)"
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
-                        this.Node.NodeLiteralType = value
+                        this.Node.NodeType = value
                             ? null
-                            : LiteralType.String;
+                            : VisualTypes.Scalar(LiteralType.String);
 
                         this.UpdateFunctionSubtitle();
                     }))"
                     Class="visual-node-edit-field" />
-                @if (this.Node.NodeLiteralType is not null)
+                @if (this.Node.NodeType is not null)
                 {
-                    <MudSelect T="LiteralType?" Label="Return Type" Value="@this.Node.NodeLiteralType"
+                    <MudSelect T="TopsyTurvyType" Label="Return Type" Value="@(VisualTypes.Outer(this.Node.NodeType))"
                         ValueChanged="@(value => this.OnPropertyChanged(() =>
                         {
-                            this.Node.NodeLiteralType = value;
+                            this.Node.NodeType = value;
                             this.UpdateFunctionSubtitle();
                         }))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null))
+                        @foreach (TopsyTurvyType choice in VisualTypes.Including(VisualTypes.DeclarableTypes, this.Node.NodeType))
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
                 }
-                @if (this.Node.NodeLiteralType == LiteralType.Array)
+                @if (this.Node.NodeType is ArrayType)
                 {
-                    <MudSelect T="LiteralType?" Label="Return Element Type" Value="@this.Node.ArrayElementLiteralType"
+                    <MudSelect T="TopsyTurvyType" Label="Return Element Type" Value="@(VisualTypes.Element(this.Node.NodeType))"
                         ValueChanged="@(value => this.OnPropertyChanged(() =>
                         {
-                            this.Node.ArrayElementLiteralType = value;
+                            this.Node.NodeType = new ArrayType(value ?? new ErrorType());
                             this.UpdateFunctionSubtitle();
                         }))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
                 }
-                @if (this.Node.NodeLiteralType == LiteralType.Pointer)
+                @if (this.Node.NodeType is PointerType)
                 {
-                    <MudSelect T="LiteralType?" Label="Return Pointee Type" Value="@this.Node.PointerPointeeLiteralType"
+                    <MudSelect T="TopsyTurvyType" Label="Return Pointee Type" Value="@(VisualTypes.Pointee(this.Node.NodeType))"
                         ValueChanged="@(value => this.OnPropertyChanged(() =>
                         {
-                            this.Node.PointerPointeeLiteralType = value;
+                            this.Node.NodeType = new PointerType(value ?? new ErrorType());
                             this.UpdateFunctionSubtitle();
                         }))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array && type != LiteralType.Pointer))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
@@ -353,40 +354,40 @@ The node layout is a vertical stack of rows:
                         this.Node.Subtitle = value;
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <MudSelect T="LiteralType?" Label="Type" Value="@this.Node.NodeLiteralType"
-                    ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.NodeLiteralType = value))"
+                <MudSelect T="TopsyTurvyType" Label="Type" Value="@(VisualTypes.Outer(this.Node.NodeType))"
+                    ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.NodeType = value))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null))
+                    @foreach (TopsyTurvyType choice in VisualTypes.Including(VisualTypes.DeclarableTypes, this.Node.NodeType))
                     {
-                        <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                            @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                        <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                            @choice.DisplayName
                         </MudSelectItem>
                     }
                 </MudSelect>
                 
-                @if (this.Node.NodeLiteralType == LiteralType.Array)
+                @if (this.Node.NodeType is ArrayType)
                 {
-                    <MudSelect T="LiteralType?" Label="Element Type" Value="@this.Node.ArrayElementLiteralType"
-                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.ArrayElementLiteralType = value))"
+                    <MudSelect T="TopsyTurvyType" Label="Element Type" Value="@(VisualTypes.Element(this.Node.NodeType))"
+                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.NodeType = new ArrayType(value ?? new ErrorType())))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
                 }
 
-                @if (this.Node.NodeLiteralType == LiteralType.Pointer)
+                @if (this.Node.NodeType is PointerType)
                 {
-                    <MudSelect T="LiteralType?" Label="Pointee Type" Value="@this.Node.PointerPointeeLiteralType"
-                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.PointerPointeeLiteralType = value))"
+                    <MudSelect T="TopsyTurvyType" Label="Pointee Type" Value="@(VisualTypes.Pointee(this.Node.NodeType))"
+                        ValueChanged="@(value => this.OnPropertyChanged(() => this.Node.NodeType = new PointerType(value ?? new ErrorType())))"
                         Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null && type != LiteralType.Array && type != LiteralType.Pointer))
+                        @foreach (TopsyTurvyType choice in VisualTypes.ScalarTypes)
                         {
-                            <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                                @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                            <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                                @choice.DisplayName
                             </MudSelectItem>
                         }
                     </MudSelect>
@@ -424,17 +425,17 @@ The node layout is a vertical stack of rows:
             }
             else if (this.Node.StatementType == "SwitchCaseBranch")
             {
-                <MudSelect T="LiteralType?" Label="Type" Value="@this.Node.NodeLiteralType"
+                <MudSelect T="TopsyTurvyType" Label="Type" Value="@(this.Node.NodeType)"
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
-                        this.Node.NodeLiteralType = value;
+                        this.Node.NodeType = value;
                         this.Node.Subtitle = this.FormatLiteralSubtitle(value, this.Node.LiteralValue);
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (LiteralType literalType in SwitchCaseLiteralTypes)
+                    @foreach (TopsyTurvyType choice in SwitchCaseTypes)
                     {
-                        <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                            @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                        <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                            @choice.DisplayName
                         </MudSelectItem>
                     }
                 </MudSelect>
@@ -442,7 +443,7 @@ The node layout is a vertical stack of rows:
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
                         this.Node.LiteralValue = value;
-                        this.Node.Subtitle = this.FormatLiteralSubtitle(this.Node.NodeLiteralType, value);
+                        this.Node.Subtitle = this.FormatLiteralSubtitle(this.Node.NodeType, value);
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense" />
             }
@@ -467,17 +468,17 @@ The node layout is a vertical stack of rows:
             }
             else if (this.Node.Kind == VisualNodeKind.Literal)
             {
-                <MudSelect T="LiteralType?" Label="Type" Value="@this.Node.NodeLiteralType"
+                <MudSelect T="TopsyTurvyType" Label="Type" Value="@(this.Node.NodeType)"
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
-                        this.Node.NodeLiteralType = value;
+                        this.Node.NodeType = value;
                         this.Node.Subtitle = this.FormatLiteralSubtitle(value, this.Node.LiteralValue);
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (LiteralType literalType in Enum.GetValues<LiteralType>().Where(type => type != LiteralType.Null))
+                    @foreach (TopsyTurvyType choice in VisualTypes.Including(VisualTypes.ScalarTypes, this.Node.NodeType))
                     {
-                        <MudSelectItem T="LiteralType?" Value="@((LiteralType?)literalType)">
-                            @(VisualTypeMaps.TypeToKeyword.TryGetValue(literalType, out string? keyword) ? keyword : literalType.ToString())
+                        <MudSelectItem T="TopsyTurvyType" Value="@choice">
+                            @choice.DisplayName
                         </MudSelectItem>
                     }
                 </MudSelect>
@@ -485,7 +486,7 @@ The node layout is a vertical stack of rows:
                     ValueChanged="@(value => this.OnPropertyChanged(() =>
                     {
                         this.Node.LiteralValue = value;
-                        this.Node.Subtitle = this.FormatLiteralSubtitle(this.Node.NodeLiteralType, value);
+                        this.Node.Subtitle = this.FormatLiteralSubtitle(this.Node.NodeType, value);
                     }))"
                     Class="visual-node-edit-field" Variant="Variant.Outlined" Margin="Margin.Dense" />
             }
@@ -564,8 +565,9 @@ The node layout is a vertical stack of rows:
     /// The literal types a <c>WHEN ACTING AS</c> case value can be, matching the alternatives
     /// <c>StatementParser.SwitchBody</c> accepts for a case literal.
     /// </summary>
-    private static readonly IReadOnlyList<LiteralType> SwitchCaseLiteralTypes =
-        [LiteralType.Integer, LiteralType.Long, LiteralType.Double, LiteralType.String, LiteralType.Boolean];
+    private static readonly IReadOnlyList<TopsyTurvyType> SwitchCaseTypes =
+        [.. new[] { LiteralType.Integer, LiteralType.Long, LiteralType.Double, LiteralType.String, LiteralType.Boolean }
+            .Select(VisualTypes.Scalar)];
 
     private static readonly IReadOnlyList<string> ArithmeticOperators =
     [
@@ -775,7 +777,7 @@ The node layout is a vertical stack of rows:
         TopsyTurvyVisualNodeModel headerNode = new(headerId, new Point(headerX, headerY), "WHEN ACTING AS", $"case {caseIndex + 1}", VisualNodeKind.Conditional)
         {
             StatementType = "SwitchCaseBranch",
-            NodeLiteralType = LiteralType.Integer,
+            NodeType = VisualTypes.Scalar(LiteralType.Integer),
             LiteralValue = (caseIndex + 1).ToString(),
         };
 
@@ -925,14 +927,8 @@ The node layout is a vertical stack of rows:
     private void UpdateFunctionSubtitle()
     {
         string functionName = this.Node.SymbolIdentifierNodeName ?? "functionName";
-        string returnPart = this.Node.NodeLiteralType.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(this.Node.NodeLiteralType.Value, out string? keyword)
-            ? this.Node.NodeLiteralType == LiteralType.Array && this.Node.ArrayElementLiteralType.HasValue
-                && VisualTypeMaps.TypeToKeyword.TryGetValue(this.Node.ArrayElementLiteralType.Value, out string? elementKeyword)
-                ? $" → {keyword} {elementKeyword}"
-                : this.Node.NodeLiteralType == LiteralType.Pointer && this.Node.PointerPointeeLiteralType.HasValue
-                    && VisualTypeMaps.TypeToKeyword.TryGetValue(this.Node.PointerPointeeLiteralType.Value, out string? pointeeKeyword)
-                    ? $" → {keyword} {pointeeKeyword}"
-                    : $" → {keyword}"
+        string returnPart = this.Node.NodeType is TopsyTurvyType returnType
+            ? $" → {returnType.DisplayName}"
             : string.Empty;
 
         this.Node.Subtitle = $"{functionName}{returnPart}";
@@ -1023,11 +1019,9 @@ The node layout is a vertical stack of rows:
     /// <param name="type">The literal type.</param>
     /// <param name="value">The literal value.</param>
     /// <returns>A formatted subtitle string.</returns>
-    private string FormatLiteralSubtitle(LiteralType? type, string? value)
+    private string FormatLiteralSubtitle(TopsyTurvyType? type, string? value)
     {
-        string typeDisplay = type.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(type.Value, out string? keyword)
-            ? keyword
-            : type?.ToString() ?? "?";
+        string typeDisplay = type?.DisplayName ?? "?";
         return $"{typeDisplay} : {value ?? Keywords.Literals.Naught}";
     }
 

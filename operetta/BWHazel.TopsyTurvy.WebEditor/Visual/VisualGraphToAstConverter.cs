@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.TypeSystem;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Anchors;
 using Blazor.Diagrams.Core.Models;
@@ -320,12 +321,12 @@ public sealed class VisualGraphToAstConverter
     /// <returns>The reconstructed declaration statement.</returns>
     private Statement ReconstructDeclarationFactory(TopsyTurvyVisualNodeModel node, BlazorDiagram diagram)
     {
-        if (node.NodeLiteralType == LiteralType.Array)
+        if (node.NodeType is ArrayType)
         {
             return this.ReconstructArrayDeclarationFromFactory(node, diagram);
         }
 
-        if (node.NodeLiteralType == LiteralType.Pointer)
+        if (node.NodeType is PointerType)
         {
             return this.ReconstructPointerDeclarationFactory(node, diagram);
         }
@@ -334,11 +335,7 @@ public sealed class VisualGraphToAstConverter
         {
             Name = node.SymbolIdentifierNodeName ?? string.Empty,
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = new ScalarTypeAnnotation()
-            {
-                Kind = node.NodeLiteralType ?? LiteralType.String,
-                Span = PlaceholderSpan
-            },
+            TypeAnnotation = VisualTypes.ToAnnotation(node.NodeType ?? VisualTypes.Scalar(LiteralType.String), LiteralType.Null, PlaceholderSpan),
             IsConstant = node.IsIdentifierConstant,
             InitialValue = this.GetExpressionFromDataIn(node, "Value", diagram),
             Span = PlaceholderSpan,
@@ -376,7 +373,7 @@ public sealed class VisualGraphToAstConverter
         {
             Name = node.SymbolIdentifierNodeName ?? string.Empty,
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(node.ArrayElementLiteralType ?? LiteralType.String, PlaceholderSpan),
+            TypeAnnotation = ArrayAnnotation(VisualTypes.Element(node.NodeType), LiteralType.String),
             SizeExpression = sizeExpression,
             IsConstant = node.IsIdentifierConstant,
             InitialValues = initialValues.AsReadOnly(),
@@ -396,7 +393,7 @@ public sealed class VisualGraphToAstConverter
         {
             Name = node.SymbolIdentifierNodeName ?? string.Empty,
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(node.ArrayElementLiteralType ?? LiteralType.String, PlaceholderSpan),
+            TypeAnnotation = ArrayAnnotation(VisualTypes.Element(node.NodeType), LiteralType.String),
             SizeExpression = this.GetExpressionFromDataIn(node, "Size", diagram),
             IsConstant = node.IsIdentifierConstant,
             InitialValues = (IReadOnlyList<Expression>)[],
@@ -416,7 +413,11 @@ public sealed class VisualGraphToAstConverter
         {
             Name = node.SymbolIdentifierNodeName ?? string.Empty,
             NameSpan = PlaceholderSpan,
-            TypeAnnotation = LegacyTypeKinds.PointerTo(node.PointerPointeeLiteralType ?? LiteralType.Integer, PlaceholderSpan),
+            TypeAnnotation = new PointerTypeAnnotation()
+            {
+                Pointee = VisualTypes.ToAnnotation(VisualTypes.Pointee(node.NodeType) ?? VisualTypes.Scalar(LiteralType.Integer), LiteralType.Integer, PlaceholderSpan),
+                Span = PlaceholderSpan
+            },
             IsConstant = node.IsIdentifierConstant,
             InitialValue = this.GetExpressionFromDataIn(node, "Value", diagram),
             Span = PlaceholderSpan,
@@ -787,13 +788,13 @@ public sealed class VisualGraphToAstConverter
 
     /// <summary>
     /// Reads a switch case literal value from its "WHEN ACTING AS" header node, parsing the header
-    /// <see cref="TopsyTurvyVisualNodeModel.LiteralValue"/> according to its <see cref="TopsyTurvyVisualNodeModel.NodeLiteralType"/>.
+    /// <see cref="TopsyTurvyVisualNodeModel.LiteralValue"/> according to its <see cref="TopsyTurvyVisualNodeModel.NodeType"/>.
     /// </summary>
     /// <param name="header">The case header node, or <c>null</c> if the case port has no header wired.</param>
     /// <returns>The parsed literal value, or <c>null</c> if the header has no value set.</returns>
     private static object? GetCaseLiteralFromHeader(TopsyTurvyVisualNodeModel? header) =>
         header?.LiteralValue is not null
-            ? ParseLiteralValue(header.NodeLiteralType ?? LiteralType.String, header.LiteralValue)
+            ? ParseLiteralValue(VisualTypes.KindOf(header.NodeType) ?? LiteralType.String, header.LiteralValue)
             : null;
 
     /// <summary>
@@ -816,11 +817,7 @@ public sealed class VisualGraphToAstConverter
                 return termNode is not null
                     ? new TypedParameter(
                         termNode.SymbolIdentifierNodeName ?? string.Empty,
-                        LegacyTypeKinds.Annotate(
-                            termNode.NodeLiteralType ?? LiteralType.String,
-                            termNode.ArrayElementLiteralType,
-                            termNode.PointerPointeeLiteralType,
-                            PlaceholderSpan),
+                        VisualTypes.ToAnnotation(termNode.NodeType ?? VisualTypes.Scalar(LiteralType.String), LiteralType.Null, PlaceholderSpan),
                         PlaceholderSpan)
                     : null;
             })
@@ -831,9 +828,9 @@ public sealed class VisualGraphToAstConverter
             Name = openerNode.SymbolIdentifierNodeName ?? string.Empty,
             NameSpan = PlaceholderSpan,
             Parameters = parameters.AsReadOnly(),
-            ReturnTypeAnnotation = openerNode.NodeLiteralType is LiteralType returnType
-                ? LegacyTypeKinds.Annotate(returnType, openerNode.ArrayElementLiteralType, openerNode.PointerPointeeLiteralType, PlaceholderSpan)
-                : null,
+            ReturnTypeAnnotation = openerNode.NodeType is null
+                ? null
+                : VisualTypes.ToAnnotation(openerNode.NodeType, LiteralType.Null, PlaceholderSpan),
             Body = body,
             Span = PlaceholderSpan,
         };
@@ -858,6 +855,18 @@ public sealed class VisualGraphToAstConverter
     /// Diagnostics are not needed on converter output.
     /// </remarks>
     private static SourceSpan PlaceholderSpan => new(new(0, 0), new(0, 0));
+
+    /// <summary>
+    /// Builds the written form of an array type.
+    /// </summary>
+    /// <param name="elementType">The chosen element type, if any.</param>
+    /// <param name="unchosen">The element kind to write when none has been chosen.</param>
+    /// <returns>The written array type.</returns>
+    private static ArrayTypeAnnotation ArrayAnnotation(TopsyTurvyType? elementType, LiteralType unchosen) => new()
+    {
+        Element = VisualTypes.ToAnnotation(elementType ?? VisualTypes.Scalar(unchosen), unchosen, PlaceholderSpan),
+        Span = PlaceholderSpan
+    };
 
     /// <summary>
     /// Reconstructs a statement from the original AST node and its corresponding visual node in the diagram.
@@ -935,11 +944,7 @@ public sealed class VisualGraphToAstConverter
                 return termNode is not null
                     ? new TypedParameter(
                         termNode.SymbolIdentifierNodeName ?? string.Empty,
-                        LegacyTypeKinds.Annotate(
-                            termNode.NodeLiteralType ?? LiteralType.String,
-                            termNode.ArrayElementLiteralType,
-                            termNode.PointerPointeeLiteralType,
-                            PlaceholderSpan),
+                        VisualTypes.ToAnnotation(termNode.NodeType ?? VisualTypes.Scalar(LiteralType.String), LiteralType.Null, PlaceholderSpan),
                         PlaceholderSpan)
                     : null;
             })
@@ -950,13 +955,9 @@ public sealed class VisualGraphToAstConverter
             Name = visualNode.SymbolIdentifierNodeName ?? original.Name,
             NameSpan = original.NameSpan,
             Parameters = parameters.Count > 0 ? parameters.AsReadOnly() : original.Parameters,
-            ReturnTypeAnnotation = (visualNode.NodeLiteralType ?? original.ReturnType) is LiteralType returnType
-                ? LegacyTypeKinds.Annotate(
-                    returnType,
-                    visualNode.ArrayElementLiteralType ?? original.ReturnArrayElementType,
-                    visualNode.PointerPointeeLiteralType ?? original.ReturnPointeeType,
-                    PlaceholderSpan)
-                : null,
+            ReturnTypeAnnotation = visualNode.NodeType is null
+                ? original.ReturnTypeAnnotation
+                : VisualTypes.ToAnnotation(visualNode.NodeType, LiteralType.Null, PlaceholderSpan),
             Body = this.WalkFlowStatements(visualNode, visualNode.PairedCloserId, diagram),
             Span = PlaceholderSpan,
         };
@@ -979,11 +980,9 @@ public sealed class VisualGraphToAstConverter
         {
             Name = visualNode.SymbolIdentifierNodeName ?? original.Name,
             NameSpan = original.NameSpan,
-            TypeAnnotation = new ScalarTypeAnnotation()
-            {
-                Kind = visualNode.NodeLiteralType ?? original.Type,
-                Span = PlaceholderSpan
-            },
+            TypeAnnotation = visualNode.NodeType is null
+                ? original.TypeAnnotation
+                : VisualTypes.ToAnnotation(visualNode.NodeType, LiteralType.Null, PlaceholderSpan),
             IsConstant = visualNode.IsIdentifierConstant,
             InitialValue = initialValue,
             Span = PlaceholderSpan,
@@ -1035,7 +1034,9 @@ public sealed class VisualGraphToAstConverter
         {
             Name = visualNode.SymbolIdentifierNodeName ?? original.Name,
             NameSpan = original.NameSpan,
-            TypeAnnotation = LegacyTypeKinds.ArrayOf(visualNode.ArrayElementLiteralType ?? original.ElementType, PlaceholderSpan),
+            TypeAnnotation = VisualTypes.Element(visualNode.NodeType) is TopsyTurvyType elementType
+                ? ArrayAnnotation(elementType, LiteralType.String)
+                : original.TypeAnnotation,
             SizeExpression = values.Count > 0 ? null : sizeExpression,
             IsConstant = visualNode.IsIdentifierConstant,
             InitialValues = values.AsReadOnly(),
@@ -1476,7 +1477,7 @@ public sealed class VisualGraphToAstConverter
     /// <returns>The reconstructed literal expression node.</returns>
     private static LiteralNode ReconstructLiteralFromNode(TopsyTurvyVisualNodeModel visualNode)
     {
-        LiteralType type = visualNode.NodeLiteralType ?? LiteralType.String;
+        LiteralType type = VisualTypes.KindOf(visualNode.NodeType) ?? LiteralType.String;
         object? value = ParseLiteralValue(type, visualNode.LiteralValue);
 
         return new()
@@ -1625,17 +1626,13 @@ public sealed class VisualGraphToAstConverter
     /// <returns>The reconstructed expression cast node.</returns>
     private ExpressionCastNode ReconstructExpressionCastFromNode(TopsyTurvyVisualNodeModel visualNode, BlazorDiagram diagram)
     {
-        LiteralType targetType = visualNode.NodeLiteralType ?? LiteralType.Integer;
+        TopsyTurvyType targetType = visualNode.NodeType ?? VisualTypes.Scalar(LiteralType.Integer);
         Expression expression = this.GetExpressionFromDataIn(visualNode, "Expr", diagram) ?? Fallback();
 
         return new()
         {
             Expression = expression,
-            TypeAnnotation = new ScalarTypeAnnotation()
-            {
-                Kind = targetType,
-                Span = PlaceholderSpan
-            },
+            TypeAnnotation = VisualTypes.ToAnnotation(targetType, LiteralType.Null, PlaceholderSpan),
             Span = PlaceholderSpan
         };
     }

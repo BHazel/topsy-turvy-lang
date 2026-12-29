@@ -404,7 +404,7 @@ public sealed class ReplSession
                 Console.WriteLine($"  {"IDENTIFIER",-24} {"TYPE",-24} {"CONSTANT",-10} VALUE");
                 foreach (KeyValuePair<string, TopsyTurvyValue> variable in variables)
                 {
-                    string typeName = LiteralTypeNames.ToDisplayName(variable.Value.LiteralType);
+                    string typeName = variable.Value.DisplayName;
                     string constant = environment.IsConstant(variable.Key) ? "✓" : "✗";
                     Console.WriteLine($"  {variable.Key,-24} {typeName,-24} {constant,-10} {variable.Value}");
                 }
@@ -446,7 +446,7 @@ public sealed class ReplSession
 
             foreach (KeyValuePair<string, TopsyTurvyValue> variable in variables)
             {
-                string typeName = LiteralTypeNames.ToDisplayName(variable.Value.LiteralType);
+                string typeName = variable.Value.DisplayName;
                 bool isConstant = environment.IsConstant(variable.Key);
                 variablesTable.AddRow(
                     Markup.Escape(variable.Key),
@@ -473,7 +473,7 @@ public sealed class ReplSession
 
             foreach ((string name, FunctionDefinitionNode function) in functions)
             {
-                string returnType = function.ReturnType.HasValue
+                string returnType = function.ReturnTypeAnnotation is not null
                     ? $"[cyan]{Markup.Escape(FormatReturnType(function))}[/]"
                     : "[dim](void)[/]";
                 string parameters = function.Parameters.Count == 0
@@ -493,7 +493,7 @@ public sealed class ReplSession
     /// <param name="parameter">The parameter to format.</param>
     /// <returns>A string in the form <c>name: TYPE</c>.</returns>
     private static string FormatParameter(TypedParameter parameter) =>
-        $"{parameter.Name}: {LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}";
+        $"{parameter.Name}: {LiteralTypeNames.ToDisplayName(parameter.TypeAnnotation)}";
 
     /// <summary>
     /// Formats a function declared return type as a Topsy Turvy type keyword, or <c>(void)</c> for a function
@@ -502,8 +502,8 @@ public sealed class ReplSession
     /// <param name="function">The function to format the return type of.</param>
     /// <returns>The return type keyword, or <c>(void)</c> when the function is void.</returns>
     private static string FormatReturnType(FunctionDefinitionNode function) =>
-        function.ReturnType.HasValue
-            ? LiteralTypeNames.ToDisplayName(function.ReturnType.Value, function.ReturnArrayElementType, function.ReturnPointeeType)
+        function.ReturnTypeAnnotation is not null
+            ? LiteralTypeNames.ToDisplayName(function.ReturnTypeAnnotation)
             : "(void)";
 
     /// <summary>

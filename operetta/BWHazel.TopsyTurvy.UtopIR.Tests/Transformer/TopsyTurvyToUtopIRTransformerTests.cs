@@ -2107,7 +2107,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 IsConstant = false,
                 InitialValues = [IntLiteral(10), IntLiteral(20), IntLiteral(30)],
                 Span = PlaceholderSpan
@@ -2143,7 +2143,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 SizeExpression = IntLiteral(3),
                 IsConstant = false,
                 InitialValues = [],
@@ -2171,7 +2171,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 SizeExpression = new IdentifierNode { Name = "Count", Span = PlaceholderSpan },
                 IsConstant = false,
                 InitialValues = [],
@@ -2197,7 +2197,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 SizeExpression = IntLiteral(3),
                 IsConstant = false,
                 InitialValues = [],
@@ -2231,7 +2231,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 IsConstant = false,
                 InitialValues = [IntLiteral(10), IntLiteral(20), IntLiteral(30)],
                 Span = PlaceholderSpan
@@ -2271,7 +2271,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -2302,7 +2302,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
 
@@ -2329,7 +2329,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2364,7 +2364,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2397,7 +2397,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2405,7 +2405,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointerOffset",
                 NameSpan = PlaceholderSpan,
-                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                TypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
             new AssignmentNode()
@@ -2543,7 +2543,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "increment",
                 NameSpan = PlaceholderSpan,
-                Parameters = [new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan), PlaceholderSpan)],
+                Parameters = [new TypedParameter("target", new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan }, PlaceholderSpan)],
                 Body = [],
                 Span = PlaceholderSpan
             });
@@ -2565,7 +2565,7 @@ public class TopsyTurvyToUtopIRTransformerTests
                 Name = "locate",
                 NameSpan = PlaceholderSpan,
                 Parameters = [],
-                ReturnTypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
+                ReturnTypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
                 Body = [],
                 Span = PlaceholderSpan
             });
@@ -3076,5 +3076,30 @@ public class TopsyTurvyToUtopIRTransformerTests
         were.Type.ShouldBe(UtopIRType.Chancellor);
         FindInstruction find = function.Body[1].ShouldBeOfType<FindInstruction>();
         find.Value.ShouldBeOfType<VariableOperand>().Variable.Name.ShouldBe(were.Target.Name);
+    }
+
+    /// <summary>
+    /// Tests that a returned variable of a narrower type is cast to the return type of the function.
+    /// </summary>
+    [Fact]
+    public void Transform_ReturnedNarrowerVariable_CastsToReturnType()
+    {
+        ProgramNode program = Programme(
+            new FunctionDefinitionNode()
+            {
+                Name = "widen",
+                NameSpan = PlaceholderSpan,
+                Parameters = [new TypedParameter("value", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
+                ReturnTypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan },
+                Body = [new ReturnNode() { Value = new IdentifierNode() { Name = "value", Span = PlaceholderSpan }, Span = PlaceholderSpan }],
+                Span = PlaceholderSpan
+            });
+
+        UtopIRProgram result = this.transformer.Transform(program);
+
+        UtopIRFunctionDefinition function = result.Functions.Single(candidate => candidate.Name.EndsWith("widen"));
+        WereInstruction were = function.Body.OfType<WereInstruction>().ShouldHaveSingleItem();
+        were.Type.ShouldBe(UtopIRType.Chancellor);
+        function.Body[^1].ShouldBeOfType<FindInstruction>().Value.ShouldBeOfType<VariableOperand>().Variable.ShouldBe(were.Target);
     }
 }

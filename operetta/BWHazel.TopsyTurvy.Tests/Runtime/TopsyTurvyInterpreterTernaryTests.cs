@@ -196,4 +196,43 @@ public class TopsyTurvyInterpreterTernaryTests : TopsyTurvyInterpreterTestBase
         diagnostics.HasErrors.ShouldBeFalse();
         output[0].ShouldBe("on");
     }
+
+    /// <summary>
+    /// Tests that a ternary choosing a <c>PEER</c> value yields a <c>CHANCELLOR</c> when the other arm is a
+    /// <c>CHANCELLOR</c>.
+    /// </summary>
+    /// <param name="ternary">A ternary expression choosing a <c>PEER</c> value over a <c>CHANCELLOR</c> one.</param>
+    [Theory]
+    [InlineData("1 SHOULD IT TRANSPIRE THAT VERITY OTHERWISE, chancellorValue")]
+    [InlineData("chancellorValue SHOULD IT TRANSPIRE THAT NAY OTHERWISE, 1")]
+    [InlineData("peerValue SHOULD IT TRANSPIRE THAT VERITY OTHERWISE, chancellorValue")]
+    [InlineData("peerValue SHOULD IT TRANSPIRE THAT VERITY OTHERWISE, SUM OF chancellorValue AND 1")]
+    [InlineData("peerValue SHOULD IT TRANSPIRE THAT VERITY OTHERWISE, SUMMON getChancellor WITH NOTHING IF YOU PLEASE.")]
+    public void Execute_TernaryExpression_NarrowerChosenValue_TakesCombinedType(string ternary)
+    {
+        string source = $"""
+            HARK! "Ternary combined type"
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF value AS A PEER
+              BEHOLD "PEER"
+            MY DUTY IS DISCHARGED.
+            IT IS MY DUTY TO PERFORM describe UNDER THE TERMS OF value AS A CHANCELLOR
+              BEHOLD "CHANCELLOR"
+            MY DUTY IS DISCHARGED.
+            IT IS MY DUTY TO PERFORM getChancellor UNDER NO OBLIGATION TO FIND CHANCELLOR
+              AND SO I FIND 5
+            MY DUTY IS DISCHARGED.
+            PRAY WELCOME peerValue AS A PEER BEING 2
+            PRAY WELCOME chancellorValue AS A CHANCELLOR BEING 3
+            SUMMON describe WITH {ternary} IF YOU PLEASE.
+            FINALE.
+            """;
+
+        ProgramNode program = this.parser.Parse(source);
+        (Interpreter interpreter, List<string> output) = this.CreateInterpreter();
+
+        DiagnosticCollection diagnostics = interpreter.Execute(program);
+
+        diagnostics.HasErrors.ShouldBeFalse();
+        output[0].ShouldBe("CHANCELLOR");
+    }
 }

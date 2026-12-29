@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -119,26 +118,6 @@ public class FunctionDefinitionNode : Statement
     /// Gets or initialises the declared return type of the function, or <c>null</c> if the function is void.
     /// </summary>
     public TypeAnnotation? ReturnTypeAnnotation { get; init; }
-
-    /// <summary>
-    /// Gets the kind of the return type, or <c>null</c> if the function is void.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType? ReturnType => this.ReturnTypeAnnotation is null
-        ? null
-        : LegacyTypeKinds.KindOf(this.ReturnTypeAnnotation);
-
-    /// <summary>
-    /// Gets the element kind of a returned array, otherwise <c>null</c>.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType? ReturnArrayElementType => LegacyTypeKinds.ElementKindOf(this.ReturnTypeAnnotation);
-
-    /// <summary>
-    /// Gets the pointee kind of a returned pointer, otherwise <c>null</c>.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType? ReturnPointeeType => LegacyTypeKinds.PointeeKindOf(this.ReturnTypeAnnotation);
 
     /// <summary>
     /// Gets or initialises the block of statements in the function body.

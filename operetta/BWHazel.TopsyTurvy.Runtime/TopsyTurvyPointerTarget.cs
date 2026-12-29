@@ -9,7 +9,7 @@ namespace BWHazel.TopsyTurvy.Runtime;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This is the runtime handle wrapped by a <see cref="TopsyTurvyValue"/> of <see cref="LiteralType"/><c>.Pointer</c>,
+/// This is the runtime handle wrapped by a pointer <see cref="TopsyTurvyValue"/>,
 /// created by the <c>GALLERY PICTURE TO</c> address-of expression.  No unmanaged memory or raw address is involved:
 /// a target is either a reference to a variable slot in a <see cref="TopsyTurvyEnvironment"/>, a position within a
 /// shared array element list, or a character position within a string variable.  This mirrors how

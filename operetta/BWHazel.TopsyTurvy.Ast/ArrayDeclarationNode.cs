@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -112,12 +111,6 @@ public class ArrayDeclarationNode : Statement
     /// Gets or initialises the type of the array.
     /// </summary>
     public required ArrayTypeAnnotation TypeAnnotation { get; init; }
-
-    /// <summary>
-    /// Gets the element kind of the array.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType ElementType => LegacyTypeKinds.KindOf(this.TypeAnnotation.Element);
 
     /// <summary>
     /// Gets or initialises the optional pre-allocation size expression of the array.

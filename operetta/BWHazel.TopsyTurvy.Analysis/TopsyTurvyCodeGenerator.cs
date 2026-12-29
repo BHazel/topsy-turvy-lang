@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Analysis;
 
@@ -68,7 +69,7 @@ public sealed class TopsyTurvyCodeGenerator
                 break;
             case DeclarationNode declaration:
                 string constantModifier = declaration.IsConstant ? "CONSERVATIVE " : string.Empty;
-                string typeName = this.TypeKeyword(declaration.Type);
+                string typeName = LiteralTypeNames.ToDisplayName(declaration.TypeAnnotation);
                 generatedCodeBuilder.Append($"{indent}PRAY WELCOME {declaration.Name} AS A {constantModifier}{typeName}");
                 if (declaration.InitialValue is not null)
                 {
@@ -80,7 +81,7 @@ public sealed class TopsyTurvyCodeGenerator
                 break;
             case ArrayDeclarationNode arrayDeclaration:
                 string arrayConstantModifier = arrayDeclaration.IsConstant ? "CONSERVATIVE " : string.Empty;
-                string elementTypeName = this.TypeKeyword(arrayDeclaration.ElementType);
+                string elementTypeName = LiteralTypeNames.ToDisplayName(arrayDeclaration.TypeAnnotation.Element);
                 generatedCodeBuilder.Append($"{indent}PRAY WELCOME {arrayDeclaration.Name} AS A {arrayConstantModifier}LITTLE LIST OF");
                 if (arrayDeclaration.SizeExpression is not null)
                 {
@@ -109,7 +110,7 @@ public sealed class TopsyTurvyCodeGenerator
                 break;
             case PointerDeclarationNode pointerDeclaration:
                 string pointerConstantModifier = pointerDeclaration.IsConstant ? "CONSERVATIVE " : string.Empty;
-                string pointeeTypeName = this.TypeKeyword(pointerDeclaration.PointeeType);
+                string pointeeTypeName = LiteralTypeNames.ToDisplayName(pointerDeclaration.TypeAnnotation.Pointee);
                 generatedCodeBuilder.Append($"{indent}PRAY WELCOME {pointerDeclaration.Name} AS A {pointerConstantModifier}GALLERY PICTURE OF {pointeeTypeName}");
                 if (pointerDeclaration.InitialValue is not null)
                 {
@@ -264,7 +265,7 @@ public sealed class TopsyTurvyCodeGenerator
                         }
 
                         TypedParameter parameter = functionDefinition.Parameters[i];
-                        generatedCodeBuilder.Append($"{parameter.Name} AS A {this.TypeKeyword(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}");
+                        generatedCodeBuilder.Append($"{parameter.Name} AS A {LiteralTypeNames.ToDisplayName(parameter.TypeAnnotation)}");
                     }
                 }
                 else
@@ -272,9 +273,9 @@ public sealed class TopsyTurvyCodeGenerator
                     generatedCodeBuilder.Append(" UNDER NO OBLIGATION");
                 }
 
-                if (functionDefinition.ReturnType.HasValue)
+                if (functionDefinition.ReturnTypeAnnotation is TypeAnnotation returnTypeAnnotation)
                 {
-                    generatedCodeBuilder.Append($" TO FIND {this.TypeKeyword(functionDefinition.ReturnType.Value, functionDefinition.ReturnArrayElementType, functionDefinition.ReturnPointeeType)}");
+                    generatedCodeBuilder.Append($" TO FIND {LiteralTypeNames.ToDisplayName(returnTypeAnnotation)}");
                 }
 
                 generatedCodeBuilder.AppendLine();
@@ -409,7 +410,7 @@ public sealed class TopsyTurvyCodeGenerator
             case ExpressionCastNode cast:
                 generatedCodeBuilder.Append("AS IT WERE ");
                 this.WriteExpression(cast.Expression, generatedCodeBuilder);
-                generatedCodeBuilder.Append($" AS A {this.TypeKeyword(cast.NewType)}");
+                generatedCodeBuilder.Append($" AS A {LiteralTypeNames.ToDisplayName(cast.TypeAnnotation)}");
                 break;
         }
     }
@@ -587,57 +588,6 @@ public sealed class TopsyTurvyCodeGenerator
         Operator.TranspositionUp => "TRANSPOSITION UP",
         Operator.TranspositionDown => "TRANSPOSITION DOWN",
         _ => throw new ArgumentOutOfRangeException(nameof(theOperator), theOperator, "Unknown operator.")
-    };
-
-    /// <summary>
-    /// Returns the Topsy Turvy type keyword for the given <see cref="LiteralType"/>, including the element type
-    /// when the type is an array or the pointee type when it is a pointer.
-    /// </summary>
-    /// <param name="type">The type to convert.</param>
-    /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
-    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
-    /// <returns>The type keyword string.</returns>
-    private string TypeKeyword(LiteralType type, LiteralType? elementType, LiteralType? pointeeType)
-    {
-        string typeKeyword = this.TypeKeyword(type);
-
-        if (type == LiteralType.Array && elementType is not null)
-        {
-            return $"{typeKeyword} {this.TypeKeyword(elementType.Value)}";
-        }
-
-        if (type == LiteralType.Pointer && pointeeType is not null)
-        {
-            return $"{typeKeyword} {this.TypeKeyword(pointeeType.Value)}";
-        }
-
-        return typeKeyword;
-    }
-
-    /// <summary>
-    /// Returns the Topsy Turvy type keyword for the given <see cref="LiteralType"/>.
-    /// </summary>
-    /// <param name="type">The type to convert.</param>
-    /// <returns>The type keyword string.</returns>
-    private string TypeKeyword(LiteralType type) => type switch
-    {
-        LiteralType.Integer => Keywords.TypeNames.Peer,
-        LiteralType.Long => Keywords.TypeNames.Chancellor,
-        LiteralType.Short => Keywords.TypeNames.Pirate,
-        LiteralType.SignedByte => Keywords.TypeNames.SausageRoll,
-        LiteralType.UnsignedInteger => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Peer}",
-        LiteralType.UnsignedLong => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Chancellor}",
-        LiteralType.UnsignedShort => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.Pirate}",
-        LiteralType.Byte => $"{Keywords.TypeNames.Standing} {Keywords.TypeNames.SausageRoll}",
-        LiteralType.Double => Keywords.TypeNames.Fathom,
-        LiteralType.Single => Keywords.TypeNames.Foot,
-        LiteralType.String => Keywords.TypeNames.Yarn,
-        LiteralType.Char => Keywords.TypeNames.Stitch,
-        LiteralType.Boolean => Keywords.TypeNames.Decree,
-        LiteralType.Null => Keywords.TypeNames.Naught,
-        LiteralType.Array => Keywords.TypeNames.LittleListOf,
-        LiteralType.Pointer => Keywords.TypeNames.GalleryPictureOf,
-        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown literal type.")
     };
 
     /// <summary>

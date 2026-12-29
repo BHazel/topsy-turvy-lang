@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
+using BWHazel.TopsyTurvy.TypeSystem;
 using Shouldly;
 
 namespace BWHazel.TopsyTurvy.Tests.Bindings;
@@ -131,8 +132,8 @@ public class BindingCatalogueTests
 
         IReadOnlyList<BoundFunctionDescriptor> candidates = catalogue.FindAll("Describe");
 
-        candidates.ShouldContain(descriptor => descriptor.Parameters[0].Type == LiteralType.Integer);
-        candidates.ShouldContain(descriptor => descriptor.Parameters[0].Type == LiteralType.Array);
+        candidates.ShouldContain(descriptor => descriptor.Parameters[0].Type == new ScalarType(LiteralType.Integer));
+        candidates.ShouldContain(descriptor => descriptor.Parameters[0].Type is ArrayType);
     }
 
     /// <summary>

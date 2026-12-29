@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Analysis;
 
@@ -124,7 +124,6 @@ public class SymbolTable
     /// <param name="name">The function name, as visible to Topsy Turvy source.</param>
     /// <param name="parameters">The function parameters, in declaration order.</param>
     /// <param name="returnType">The declared return type, or <c>null</c> for a void function.</param>
-    /// <param name="returnArrayElementType">The array element type of <paramref name="returnType"/>, when it is <see cref="LiteralType.Array"/>.</param>
     /// <param name="documentation">The mapped documentation comment for the function.</param>
     /// <returns><c>true</c> if the function was added, or <c>false</c> if some other symbol already occupied this name and was left untouched.</returns>
     /// <remarks>
@@ -137,16 +136,14 @@ public class SymbolTable
     /// to the overload set and still returns <c>true</c>; only <see cref="TryGetSymbol"/>, which only ever answers
     /// with one symbol per name, keeps whichever was registered first.
     /// </remarks>
-    public bool AddExternalFunction(string name, IReadOnlyList<(string Name, LiteralType Type, LiteralType? ArrayElementType)> parameters, LiteralType? returnType, LiteralType? returnArrayElementType, DocumentationComment documentation)
+    public bool AddExternalFunction(string name, IReadOnlyList<SymbolParameter> parameters, TopsyTurvyType? returnType, DocumentationComment documentation)
     {
         SymbolInfo symbolInfo = new()
         {
             Name = name,
             Kind = SymbolKind.Function,
             DeclaredType = returnType,
-            DeclaredArrayElementType = returnArrayElementType,
-            TypedParameters = [.. parameters.Select(static parameter =>
-                new TypedParameter(parameter.Name, LegacyTypeKinds.Annotate(parameter.Type, parameter.ArrayElementType, pointeeKind: null, new(new(0, 0), new(0, 0))), new(new(0, 0), new(0, 0))))],
+            TypedParameters = parameters,
             Documentation = documentation
         };
 
@@ -349,8 +346,8 @@ public class SymbolTable
             Name = declaration.Name,
             Kind = SymbolKind.Variable,
             IsConstant = declaration.IsConstant,
-            TypeDisplayName = LiteralTypeNames.ToDisplayName(declaration.Type),
-            DeclaredType = declaration.Type,
+            TypeDisplayName = LiteralTypeNames.ToDisplayName(declaration.TypeAnnotation),
+            DeclaredType = TypeResolver.Resolve(declaration.TypeAnnotation),
             DefinitionLine = declaration.NameSpan.Start.Line,
             DefinitionColumn = declaration.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, declaration.NameSpan.Start.Line)
@@ -380,7 +377,7 @@ public class SymbolTable
             IsConstant = declaration.IsConstant,
             TypeDisplayName = $"{Keywords.TypeNames.LittleListOf} {(declaration.SizeExpression is LiteralNode { Type: LiteralType.Integer } sizeLiteral
                 ? $"{sizeLiteral.Value} "
-                : "")}{LiteralTypeNames.ToDisplayName(declaration.ElementType)}",
+                : "")}{LiteralTypeNames.ToDisplayName(declaration.TypeAnnotation.Element)}",
             DefinitionLine = declaration.NameSpan.Start.Line,
             DefinitionColumn = declaration.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, declaration.NameSpan.Start.Line)
@@ -408,7 +405,7 @@ public class SymbolTable
             Name = declaration.Name,
             Kind = SymbolKind.Variable,
             IsConstant = declaration.IsConstant,
-            TypeDisplayName = $"{Keywords.TypeNames.GalleryPictureOf} {LiteralTypeNames.ToDisplayName(declaration.PointeeType)}",
+            TypeDisplayName = $"{LiteralTypeNames.ToDisplayName(declaration.TypeAnnotation)}",
             DefinitionLine = declaration.NameSpan.Start.Line,
             DefinitionColumn = declaration.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, declaration.NameSpan.Start.Line)
@@ -434,10 +431,11 @@ public class SymbolTable
         {
             Name = function.Name,
             Kind = SymbolKind.Function,
-            DeclaredType = function.ReturnType,
-            DeclaredArrayElementType = function.ReturnArrayElementType,
-            DeclaredPointeeType = function.ReturnPointeeType,
-            TypedParameters = function.Parameters,
+            DeclaredType = function.ReturnTypeAnnotation is null
+                ? null
+                : TypeResolver.Resolve(function.ReturnTypeAnnotation),
+            TypedParameters = [.. function.Parameters.Select(static parameter =>
+                new SymbolParameter(parameter.Name, TypeResolver.Resolve(parameter.TypeAnnotation)))],
             DefinitionLine = function.NameSpan.Start.Line,
             DefinitionColumn = function.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, function.NameSpan.Start.Line)
@@ -454,8 +452,8 @@ public class SymbolTable
                 {
                     Name = parameter.Name,
                     Kind = SymbolKind.Parameter,
-                    DeclaredType = parameter.Type,
-                    TypeDisplayName = LiteralTypeNames.ToDisplayName(parameter.Type, parameter.ArrayElementType, parameter.PointeeType),
+                    DeclaredType = TypeResolver.Resolve(parameter.TypeAnnotation),
+                    TypeDisplayName = LiteralTypeNames.ToDisplayName(parameter.TypeAnnotation),
                     DefinitionLine = parameter.Span.Start.Line,
                     DefinitionColumn = parameter.Span.Start.Column
                 };

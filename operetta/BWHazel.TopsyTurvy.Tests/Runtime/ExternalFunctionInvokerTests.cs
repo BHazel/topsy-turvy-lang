@@ -159,7 +159,7 @@ public class ExternalFunctionInvokerTests
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [TopsyTurvyValue.Integer(3)], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Array);
+        result!.IsArray.ShouldBeTrue();
         List<TopsyTurvyValue> elements = (List<TopsyTurvyValue>)result.RawValue!;
         elements.Count.ShouldBe(3);
         elements[0].RawValue.ShouldBe(1);

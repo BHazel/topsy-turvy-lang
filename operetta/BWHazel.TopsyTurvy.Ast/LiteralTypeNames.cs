@@ -1,3 +1,6 @@
+using System;
+using BWHazel.TopsyTurvy.Ast.Types;
+
 namespace BWHazel.TopsyTurvy.Ast;
 
 /// <summary>
@@ -26,37 +29,20 @@ public static class LiteralTypeNames
         LiteralType.Char => Keywords.TypeNames.Stitch,
         LiteralType.Boolean => Keywords.TypeNames.Decree,
         LiteralType.Null => Keywords.TypeNames.Naught,
-        LiteralType.Array => Keywords.TypeNames.LittleListOf,
-        LiteralType.Pointer => Keywords.TypeNames.GalleryPictureOf,
         _ => "unknown"
     };
 
     /// <summary>
-    /// Converts a <see cref="LiteralType"/> to a user-friendly display name, including the element type of an array or the pointee type of a pointer.
+    /// Converts a written type to the Topsy Turvy keywords which express it.
     /// </summary>
-    /// <param name="type">The type.</param>
-    /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
-    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
-    /// <returns>The user-friendly display name.</returns>
-    /// <remarks>
-    /// An array whose element type is <see cref="LiteralType.Integer"/> is shown as <c>LITTLE LIST OF PEER</c>, and a
-    /// pointer whose pointee type is <see cref="LiteralType.Integer"/> as <c>GALLERY PICTURE OF PEER</c>.  A missing inner
-    /// type gives just the keyword, and other types ignore both inner types.
-    /// </remarks>
-    public static string ToDisplayName(LiteralType type, LiteralType? elementType, LiteralType? pointeeType)
+    /// <param name="annotation">The written type.</param>
+    /// <returns>The keywords, such as <c>LITTLE LIST OF PEER</c>.</returns>
+    /// <exception cref="NotSupportedException">Thrown when the written type is not handled.</exception>
+    public static string ToDisplayName(TypeAnnotation annotation) => annotation switch
     {
-        string displayName = ToDisplayName(type);
-
-        if (type == LiteralType.Array && elementType is not null)
-        {
-            return $"{displayName} {ToDisplayName(elementType.Value)}";
-        }
-
-        if (type == LiteralType.Pointer && pointeeType is not null)
-        {
-            return $"{displayName} {ToDisplayName(pointeeType.Value)}";
-        }
-
-        return displayName;
-    }
+        ScalarTypeAnnotation scalar => ToDisplayName(scalar.Kind),
+        ArrayTypeAnnotation array => $"{Keywords.TypeNames.LittleListOf} {ToDisplayName(array.Element)}",
+        PointerTypeAnnotation pointer => $"{Keywords.TypeNames.GalleryPictureOf} {ToDisplayName(pointer.Pointee)}",
+        _ => throw new NotSupportedException($"Type annotation '{annotation.GetType().Name}' is not supported.")
+    };
 }

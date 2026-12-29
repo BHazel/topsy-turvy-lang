@@ -263,7 +263,8 @@ public sealed class CilEmitter
                     labels,
                     externalFunctions,
                     hostInjectedServices,
-                    hostInjectedLocals);
+                    hostInjectedLocals,
+                    function.ReturnType);
             }
 
             if (!hasReturn)
@@ -598,6 +599,7 @@ public sealed class CilEmitter
     /// <param name="externalFunctions">The map from function name to its <see cref="CilExternalFunction"/> descriptor.</param>
     /// <param name="hostInjectedServices">The map from host-injected service type to its <see cref="CilHostInjectedService"/> descriptor.</param>
     /// <param name="hostInjectedLocals">The map from host-injected service type to the local already holding an instance of it, lazily populated on first use.</param>
+    /// <param name="returnType">The declared return type of the current function, or <c>null</c> if it is void.</param>
     private void EmitInstruction(
         UtopIRInstruction instruction,
         ILGenerator ilGenerator,
@@ -611,7 +613,8 @@ public sealed class CilEmitter
         Dictionary<string, Label> labels,
         Dictionary<string, CilExternalFunction> externalFunctions,
         Dictionary<Type, CilHostInjectedService> hostInjectedServices,
-        Dictionary<Type, LocalBuilder> hostInjectedLocals)
+        Dictionary<Type, LocalBuilder> hostInjectedLocals,
+        UtopIRTermType? returnType)
     {
         switch (instruction)
         {
@@ -652,7 +655,7 @@ public sealed class CilEmitter
                 this.EmitLeave(leave, ilGenerator, locals, parameterIndexes);
                 break;
             case FindInstruction find:
-                this.EmitFind(find, ilGenerator, locals, parameterIndexes, localTypes);
+                this.EmitFind(find, ilGenerator, locals, parameterIndexes, localTypes, returnType);
                 break;
             case WereInstruction were:
                 this.EmitWere(were, ilGenerator, cilGenerator, locals, parameterIndexes, localTypes);
@@ -1914,8 +1917,8 @@ public sealed class CilEmitter
     /// Emits CIL for a <see cref="FindInstruction"/> loading the return value or 0 for a void return.
     /// </summary>
     /// <remarks>
-    /// <c>Main</c> always returns <c>int32</c>.  64-bit values are narrowed to <c>int32</c> via
-    /// <c>conv.i4</c>, as are floating-point values, which are truncated in the process.  The type
+    /// Where the function returns neither a 64-bit nor a floating-point type, such as the <c>int32</c> result of
+    /// <c>Opera</c>, a 64-bit or floating-point value is narrowed via <c>conv.i4</c>, truncating it.  The type
     /// used to decide whether a conversion is needed is derived via <see cref="InferOperandType"/>
     /// for both a <see cref="VariableOperand"/> and a <see cref="LiteralOperand"/> alike, rather than
     /// switching on the operand CLR runtime type directly, so this stays correct automatically if a
@@ -1926,12 +1929,14 @@ public sealed class CilEmitter
     /// <param name="locals">The map from variable name to <see cref="LocalBuilder"/>.</param>
     /// <param name="parameterIndexes">The map from parameter name to its zero-based CLR argument index.</param>
     /// <param name="localTypes">The map from variable name to <see cref="UtopIRType"/>.</param>
+    /// <param name="returnType">The declared return type of the current function, or <c>null</c> if it is void.</param>
     private void EmitFind(
         FindInstruction find,
         ILGenerator ilGenerator,
         Dictionary<string, LocalBuilder> locals,
         Dictionary<string, int> parameterIndexes,
-        Dictionary<string, UtopIRType> localTypes)
+        Dictionary<string, UtopIRType> localTypes,
+        UtopIRTermType? returnType)
     {
         if (find.Value is null)
         {
@@ -1941,7 +1946,9 @@ public sealed class CilEmitter
         {
             this.EmitStackLoadOperand(find.Value, ilGenerator, locals, parameterIndexes);
             UtopIRType valueType = this.InferOperandType(find.Value, localTypes);
-            if (this.Is64BitType(valueType) || this.IsFloatType(valueType))
+            bool returnsWideValue = returnType is UtopIRTermType declared
+                && (this.Is64BitType(declared.Type) || this.IsFloatType(declared.Type));
+            if (!returnsWideValue && (this.Is64BitType(valueType) || this.IsFloatType(valueType)))
             {
                 ilGenerator.Emit(OpCodes.Conv_I4);
             }

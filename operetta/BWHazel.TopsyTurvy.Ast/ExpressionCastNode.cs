@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
@@ -151,10 +150,4 @@ public class ExpressionCastNode : Expression
     /// Gets or initialises the type to cast to.
     /// </summary>
     public required TypeAnnotation TypeAnnotation { get; init; }
-
-    /// <summary>
-    /// Gets the kind of the type to cast to.
-    /// </summary>
-    [JsonIgnore]
-    public LiteralType NewType => LegacyTypeKinds.KindOf(this.TypeAnnotation);
 }

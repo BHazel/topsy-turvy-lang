@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BWHazel.TopsyTurvy.TypeSystem;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Anchors;
 using Blazor.Diagrams.Core.Models.Base;
@@ -60,18 +61,18 @@ public static class VisualSymbolScanner
                 string? typeDisplay = null;
                 if (visualNode.StatementType == "ArrayDeclarationNode")
                 {
-                    if (visualNode.ArrayElementLiteralType.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(visualNode.ArrayElementLiteralType.Value, out string? elementKeyword))
+                    if (VisualTypes.Element(visualNode.NodeType) is TopsyTurvyType elementType)
                     {
-                        typeDisplay = $"LITTLE LIST OF {elementKeyword}";
+                        typeDisplay = $"LITTLE LIST OF {elementType.DisplayName}";
                     }
                     else
                     {
                         typeDisplay = "LITTLE LIST";
                     }
                 }
-                else if (visualNode.NodeLiteralType.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(visualNode.NodeLiteralType.Value, out string? keyword))
+                else
                 {
-                    typeDisplay = keyword;
+                    typeDisplay = VisualTypes.Outer(visualNode.NodeType)?.DisplayName;
                 }
 
                 symbols.Add(new VisualSymbolEntry(variableName, VisualSymbolKind.Variable, typeDisplay, []));
@@ -114,9 +115,7 @@ public static class VisualSymbolScanner
                     continue;
                 }
 
-                string? typeDisplay = visualNode.NodeLiteralType.HasValue && VisualTypeMaps.TypeToKeyword.TryGetValue(visualNode.NodeLiteralType.Value, out string? keyword)
-                    ? keyword
-                    : null;
+                string? typeDisplay = VisualTypes.Outer(visualNode.NodeType)?.DisplayName;
 
                 termDeclaringFunctions.TryGetValue(visualNode.Id, out string? ownerName);
                 symbols.Add(new VisualSymbolEntry(paramName, VisualSymbolKind.Parameter, typeDisplay, [], ownerName));
