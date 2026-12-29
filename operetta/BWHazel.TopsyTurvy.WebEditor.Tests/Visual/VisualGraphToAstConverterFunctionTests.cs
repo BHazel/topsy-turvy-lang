@@ -1,5 +1,6 @@
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
@@ -19,8 +20,12 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "compute",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("x", LiteralType.Integer, PlaceholderSpan)],
-            ReturnType = LiteralType.Integer,
+            Parameters = [new TypedParameter("x", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
+            ReturnTypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Body = [new PrintNode { Expression = new IdentifierNode { Name = "x", Span = PlaceholderSpan }, Span = PlaceholderSpan }],
             Span = PlaceholderSpan,
         };
@@ -46,9 +51,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "sumArray",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("nums", LiteralType.Array, PlaceholderSpan, LiteralType.String)],
-            ReturnType = LiteralType.Array,
-            ReturnArrayElementType = LiteralType.Integer,
+            Parameters = [new TypedParameter("nums", LegacyTypeKinds.ArrayOf(LiteralType.String, PlaceholderSpan), PlaceholderSpan)],
+            ReturnTypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -73,9 +77,8 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "locate",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.String)],
-            ReturnType = LiteralType.Pointer,
-            ReturnPointeeType = LiteralType.Integer,
+            Parameters = [new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.String, PlaceholderSpan), PlaceholderSpan)],
+            ReturnTypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -160,7 +163,7 @@ public class VisualGraphToAstConverterFunctionTests : VisualGraphToAstConverterT
         {
             Name = "compute",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("x", LiteralType.Integer, PlaceholderSpan)],
+            Parameters = [new TypedParameter("x", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [new PrintNode { Expression = new IdentifierNode { Name = "x", Span = PlaceholderSpan }, Span = PlaceholderSpan }],
             Span = PlaceholderSpan,
         };

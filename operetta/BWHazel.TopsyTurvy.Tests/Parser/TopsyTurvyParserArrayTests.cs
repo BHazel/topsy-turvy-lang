@@ -1,4 +1,5 @@
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Parser;
 
 namespace BWHazel.TopsyTurvy.Tests.Parser;
@@ -23,6 +24,21 @@ public class TopsyTurvyParserArrayTests
         node.ElementType.ShouldBe(LiteralType.String);
         node.IsConstant.ShouldBeFalse();
         node.InitialValues.Count.ShouldBe(2);
+    }
+
+    /// <summary>
+    /// Tests that an array declaration produces an <see cref="ArrayDeclarationNode"/> with its written type and the spans of each part set correctly.
+    /// </summary>
+    [Fact]
+    public void Parse_ArrayDeclaration_SetsTypeAnnotationSpans()
+    {
+        ArrayDeclarationNode node = this.ParseFirstStatement<ArrayDeclarationNode>(
+            "PRAY WELCOME scores AS A LITTLE LIST OF 3 PEER");
+
+        ScalarTypeAnnotation element = node.TypeAnnotation.Element.ShouldBeOfType<ScalarTypeAnnotation>();
+        element.Kind.ShouldBe(LiteralType.Integer);
+        (element.Span.End.Column - element.Span.Start.Column).ShouldBe("PEER".Length);
+        (node.TypeAnnotation.Span.End.Column - node.TypeAnnotation.Span.Start.Column).ShouldBe("LITTLE LIST OF 3 PEER".Length);
     }
 
     /// <summary>

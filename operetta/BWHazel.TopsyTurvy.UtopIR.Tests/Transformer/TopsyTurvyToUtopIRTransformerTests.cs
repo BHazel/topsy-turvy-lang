@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.UtopIR.Ast;
 using BWHazel.TopsyTurvy.UtopIR.Transformer;
@@ -25,7 +26,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DeclarationWithNoInitialValue_EmitsSingleWelcomeInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan });
+            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan });
 
         UtopIRProgram result = this.transformer.Transform(program);
 
@@ -46,7 +47,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "n",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Integer,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode { Value = 42, Type = LiteralType.Integer, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -72,7 +73,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "big_number",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Long,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = 200, Type = LiteralType.Integer, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -96,7 +97,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AssignmentWithMismatchedLiteralType_InsertsWereInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "big_number", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "big_number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "big_number",
@@ -120,12 +121,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DeclarationWithIdentifierInitialValue_EmitsWelcomeThenAppointWithVariable()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new DeclarationNode()
             {
                 Name = "y",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Integer,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new IdentifierNode { Name = "x", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -149,8 +150,8 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Declarations =
                 [
-                    new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-                    new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan }
+                    new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+                    new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan }
                 ],
                 Span = PlaceholderSpan
             });
@@ -169,7 +170,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AssignmentWithLiteralValue_EmitsSingleAppointInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "x",
@@ -192,8 +193,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AssignmentWithIdentifierValue_EmitsSingleAppointInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "y", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "x", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "y", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "y",
@@ -265,9 +266,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ArithmeticOperator_MapsToCorrectOperation(Operator topsyTurvyOperator, UtopIRArithmeticOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -306,9 +307,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ArithmeticOperatorOnFloats_MapsToFloatOperation(Operator topsyTurvyOperator, UtopIRArithmeticOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -338,9 +339,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_MixedIntegerAndFloatArithmetic_WidensIntegerAndUsesFloatOperation()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -379,7 +380,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Foot4",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Single,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Single, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = 8.5, Type = LiteralType.Double, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -402,9 +403,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ArithmeticOnTwoVariables_EmitsArithmeticInstructionWithCorrectTempName()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -445,9 +446,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_BinaryBitwiseOperator_MapsToCorrectOperation(Operator topsyTurvyOperator, UtopIRBitwiseOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -479,8 +480,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_InversionOf_EmitsInvInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -509,8 +510,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_TranspositionUpOnChancellor_EmitsBitwiseInstructionWithMatchingShiftAmount()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -539,8 +540,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_TranspositionDown_EmitsBitwiseInstructionWithShiftAmountOfOne()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -568,9 +569,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_TranspositionUpWithByClause_EmitsBitwiseInstructionWithTransformedShiftAmount()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "shiftAmount", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "shiftAmount", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -602,9 +603,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_TranspositionUpWithByClauseOfNarrowerType_InsertsWereInstructionForShiftAmount()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "shiftAmount", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "shiftAmount", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -639,9 +640,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_MixedTypeBitwise_WidensNarrowerOperand()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -681,9 +682,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ComparisonOperator_MapsToCorrectOperation(Operator topsyTurvyOperator, UtopIRComparisonOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -719,9 +720,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ComparisonOperatorOnFloats_MapsToFloatOperation(Operator topsyTurvyOperator, UtopIRComparisonOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Double, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Double, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -751,9 +752,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_MixedTypeComparison_WidensNarrowerOperand()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -788,10 +789,10 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_NestedComparison_RecordsDecreeTypeForComparisonTarget()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -836,9 +837,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_LogicalOperator_MapsToCorrectOperation(Operator topsyTurvyOperator, UtopIRLogicalOperation expectedUtopirOperation)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -870,8 +871,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_HardlyEver_EmitsHardlyInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -904,7 +905,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Letter",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Char,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Char, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = 'A', Type = LiteralType.Char, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -924,15 +925,15 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ExpressionCastToStitch_EmitsWereInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "n", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "c", NameSpan = PlaceholderSpan, Type = LiteralType.Char, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "n", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "c", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Char, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "c",
                 Value = new ExpressionCastNode()
                 {
                     Expression = new IdentifierNode() { Name = "n", Span = PlaceholderSpan },
-                    NewType = LiteralType.Char,
+                    TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Char, Span = PlaceholderSpan },
                     Span = PlaceholderSpan
                 },
                 Span = PlaceholderSpan
@@ -955,14 +956,14 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ExpressionCast_EmitsWereInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
                 Value = new ExpressionCastNode()
                 {
                     Expression = new IdentifierNode() { Name = "Lords", Span = PlaceholderSpan },
-                    NewType = LiteralType.Long,
+                    TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan },
                     Span = PlaceholderSpan
                 },
                 Span = PlaceholderSpan
@@ -988,9 +989,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_MixedTypeArithmetic_WidensNarrowerOperandRegardlessOfPosition(LiteralType aType, LiteralType bType, string narrowerOperandName)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = aType, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = bType, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = aType, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = bType, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -1024,9 +1025,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_SameTypeArithmetic_EmitsNoWereInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -1058,7 +1059,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ArithmeticOnTwoLiterals_EmbedLiteralValuesInTempName()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -1089,10 +1090,10 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         // SUM OF PRODUCT OF a AND b AND c
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "c", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "c", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new AssignmentNode()
             {
                 Target = "result",
@@ -1155,7 +1156,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DeclarationType_MapsToCorrectUtopIRType(LiteralType topsyTurvyType, UtopIRType expectedUtopirType)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "v", NameSpan = PlaceholderSpan, Type = topsyTurvyType, Span = PlaceholderSpan });
+            new DeclarationNode() { Name = "v", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = topsyTurvyType, Span = PlaceholderSpan }, Span = PlaceholderSpan });
 
         UtopIRProgram result = this.transformer.Transform(program);
 
@@ -1201,19 +1202,19 @@ public class TopsyTurvyToUtopIRTransformerTests
         ProgramNode program = Programme(
             new DeclarationNode()
             {
-                Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer,
+                Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = 42, Type = LiteralType.Integer, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
             new DeclarationNode()
             {
-                Name = "Peer2", NameSpan = PlaceholderSpan, Type = LiteralType.Integer,
+                Name = "Peer2", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = 30, Type = LiteralType.Integer, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
             new DeclarationNode()
             {
-                Name = "PeerResult", NameSpan = PlaceholderSpan, Type = LiteralType.Integer,
+                Name = "PeerResult", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new PrefixExpressionNode()
                 {
                     Operator = Operator.Sum,
@@ -1265,9 +1266,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ConditionalWithElseIfAndElse_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new ConditionalNode()
             {
                 Condition = Prefix(Operator.PreAdamite, Identifier("Peer1"), Identifier("Peer2")),
@@ -1304,8 +1305,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ConditionalWithNoElseBlock_FallsThroughToClosingLabel()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "A", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "R", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "A", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "R", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new ConditionalNode()
             {
                 Condition = Identifier("A"),
@@ -1334,9 +1335,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("PeerResult", new TernaryExpressionNode()
             {
                 TrueValue = IntLiteral(1),
@@ -1375,9 +1376,9 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Guard_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer2", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(23), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new GuardNode()
             {
                 Condition = Prefix(Operator.Alike, Identifier("Peer1"), Identifier("Peer2")),
@@ -1407,8 +1408,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_SwitchWithFallthroughAndDefault_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(10), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Peer1", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(10), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "PeerResult", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new SwitchNode()
             {
                 Expression = Identifier("Peer1"),
@@ -1452,7 +1453,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_InfiniteLoop_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Toggle", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Toggle", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Infinite,
@@ -1477,8 +1478,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_WhilstLoop_ReproducesSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Total", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Total", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1516,8 +1517,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AscendingLoop_ReproducesCorrectedSpecificationExample()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Total", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Total", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Label = "Incrementer",
@@ -1553,7 +1554,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DescendingLoop_UsesDiffAndDescendingLabels()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(10), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(10), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Descending,
@@ -1582,8 +1583,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AscendingLoop_WithExplicitStep_TransformsStepExpression()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "StepAmount", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(3), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(0), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "StepAmount", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(3), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Ascending,
@@ -1609,7 +1610,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_AscendingLoop_WithNoStepAndChancellorLoopVariable_DefaultsToLongOne()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Long, InitialValue = LongLiteral(1L), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, InitialValue = LongLiteral(1L), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Ascending,
@@ -1635,7 +1636,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_BreakInsideWhilstLoop_SailsToLoopClosingLabel()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1658,7 +1659,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ContinueInsideWhilstLoop_SailsToLoopOpeningLabel()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1684,8 +1685,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_BreakInsideSwitchInsideLoop_SailsToSwitchClosingLabel_NotLoopClosingLabel()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "X", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "X", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1718,8 +1719,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ContinueInsideSwitchInsideLoop_SailsToLoopContinueTarget_SkippingSwitch()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "X", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "X", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1779,7 +1780,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_LoopContainingConditional_SharesGlobalCounterAcrossConstructKinds()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1812,7 +1813,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ConditionalWithBreakAndContinueBranches_SkipsRedundantClosingSails()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -1847,8 +1848,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_WithDifferentBranchTypes_WidensToWiderType()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("Result", new TernaryExpressionNode()
             {
                 TrueValue = IntLiteral(1),
@@ -1876,10 +1877,10 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_WithIdentifierBranchesOfDifferentTypes_WidensToWiderType()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "A", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "B", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "A", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "B", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("Result", new TernaryExpressionNode()
             {
                 TrueValue = Identifier("A"),
@@ -1904,8 +1905,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_WithInversionOfBranch_InfersOperandTypeFromArgument()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("Result", new TernaryExpressionNode()
             {
                 TrueValue = Prefix(Operator.InversionOf, Identifier("Flag")),
@@ -1928,8 +1929,8 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_WithComparisonBranch_InfersDecreeType()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("Result", new TernaryExpressionNode()
             {
                 TrueValue = Prefix(Operator.Alike, IntLiteral(1), IntLiteral(2)),
@@ -1953,13 +1954,13 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_Ternary_WithArithmeticBranch_InfersWidenedOperandType()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, Type = LiteralType.Boolean, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
-            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Flag", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Boolean, Span = PlaceholderSpan }, InitialValue = BoolLiteral(true), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("Result", new TernaryExpressionNode()
             {
                 TrueValue = Prefix(Operator.Sum, IntLiteral(1), IntLiteral(2)),
                 Condition = Identifier("Flag"),
-                FalseValue = LongLiteral(3L),
+                FalseValue = LongLiteral(3000000000L),
                 Span = PlaceholderSpan
             }));
 
@@ -1978,7 +1979,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_WhilstLoop_WithNestedCompoundCondition_BuildsRecursiveLabelText()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -2009,7 +2010,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void BuildConditionText_ForUnaryOperator_UsesCorrectMnemonic(Operator theOperator, string expectedMnemonic)
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Counter", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(1), Span = PlaceholderSpan },
             new LoopNode()
             {
                 Type = LoopType.Whilst,
@@ -2035,7 +2036,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Name",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.String,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = "x", Type = LiteralType.String, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2066,7 +2067,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "PoemSubject",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.String,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan },
                 InitialValue = new LiteralNode() { Value = "Hollow", Type = LiteralType.String, Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2074,7 +2075,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "PoemSubjectLetter4",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Char,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Char, Span = PlaceholderSpan },
                 InitialValue = new ArrayIndexNode() { Index = IntLiteral(4), ArrayName = "PoemSubject", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -2106,7 +2107,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                ElementType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
                 IsConstant = false,
                 InitialValues = [IntLiteral(10), IntLiteral(20), IntLiteral(30)],
                 Span = PlaceholderSpan
@@ -2142,7 +2143,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                ElementType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
                 SizeExpression = IntLiteral(3),
                 IsConstant = false,
                 InitialValues = [],
@@ -2165,12 +2166,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_ArrayDeclarationWithVariableSize_EmitsWelcomeListWithVariableOperand()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Count", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Count", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new ArrayDeclarationNode()
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                ElementType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
                 SizeExpression = new IdentifierNode { Name = "Count", Span = PlaceholderSpan },
                 IsConstant = false,
                 InitialValues = [],
@@ -2196,7 +2197,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                ElementType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
                 SizeExpression = IntLiteral(3),
                 IsConstant = false,
                 InitialValues = [],
@@ -2230,7 +2231,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Numbers",
                 NameSpan = PlaceholderSpan,
-                ElementType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
                 IsConstant = false,
                 InitialValues = [IntLiteral(10), IntLiteral(20), IntLiteral(30)],
                 Span = PlaceholderSpan
@@ -2239,7 +2240,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumbersElement2",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Integer,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new ArrayIndexNode() { Index = IntLiteral(2), ArrayName = "Numbers", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -2265,12 +2266,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_PointerDeclarationWithAddressOf_EmitsWelcomeGallerypicThenPictureto()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
             new PointerDeclarationNode()
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -2301,7 +2302,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 Span = PlaceholderSpan
             });
 
@@ -2323,12 +2324,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DereferenceExpression_EmitsViewfromInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
             new PointerDeclarationNode()
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2336,7 +2337,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberValue",
                 NameSpan = PlaceholderSpan,
-                Type = LiteralType.Integer,
+                TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 InitialValue = new DereferenceExpressionNode() { PointerName = "NumberPointer", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             });
@@ -2358,12 +2359,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_DereferenceAssignment_EmitsViewtoInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
             new PointerDeclarationNode()
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2391,12 +2392,12 @@ public class TopsyTurvyToUtopIRTransformerTests
     public void Transform_SumOfPointerAndOffset_EmitsPointerArithmeticInstructionNotArithmeticInstruction()
     {
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, InitialValue = IntLiteral(42), Span = PlaceholderSpan },
             new PointerDeclarationNode()
             {
                 Name = "NumberPointer",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 InitialValue = new AddressOfExpressionNode() { VariableName = "Number", Span = PlaceholderSpan },
                 Span = PlaceholderSpan
             },
@@ -2404,7 +2405,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "NumberPointerOffset",
                 NameSpan = PlaceholderSpan,
-                PointeeType = LiteralType.Integer,
+                TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 Span = PlaceholderSpan
             },
             new AssignmentNode()
@@ -2457,7 +2458,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("result", Prefix(Operator.Summon, Identifier("TestValue"), IntLiteral(7))));
 
         UtopIRProgram result = transformerWithTestCatalogue.Transform(program);
@@ -2482,7 +2483,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Long, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("result", Prefix(Operator.Summon, Identifier("TestWiden"), IntLiteral(5))));
 
         UtopIRProgram result = transformerWithTestCatalogue.Transform(program);
@@ -2542,7 +2543,7 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "increment",
                 NameSpan = PlaceholderSpan,
-                Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.Integer)],
+                Parameters = [new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan), PlaceholderSpan)],
                 Body = [],
                 Span = PlaceholderSpan
             });
@@ -2564,8 +2565,7 @@ public class TopsyTurvyToUtopIRTransformerTests
                 Name = "locate",
                 NameSpan = PlaceholderSpan,
                 Parameters = [],
-                ReturnType = LiteralType.Pointer,
-                ReturnPointeeType = LiteralType.Integer,
+                ReturnTypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
                 Body = [],
                 Span = PlaceholderSpan
             });
@@ -2601,7 +2601,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("result", Prefix(Operator.Summon, Identifier("TestVoid"), IntLiteral(5))));
 
         Should.Throw<NotSupportedException>(() => transformerWithTestCatalogue.Transform(program));
@@ -2701,7 +2701,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, Type = LiteralType.String, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new PrintNode { Expression = Identifier("Greeting"), SuppressNewline = false, Span = PlaceholderSpan });
 
         UtopIRProgram result = transformerWithTestCatalogue.Transform(program);
@@ -2719,7 +2719,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Number", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new PrintNode { Expression = Identifier("Number"), SuppressNewline = false, Span = PlaceholderSpan });
 
         Should.Throw<NotSupportedException>(() => transformerWithTestCatalogue.Transform(program));
@@ -2766,7 +2766,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithTestCatalogue = TransformerWithTestCatalogue();
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, Type = LiteralType.String, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new InputNode { Target = "Greeting", Span = PlaceholderSpan });
 
         UtopIRProgram result = transformerWithTestCatalogue.Transform(program);
@@ -2787,7 +2787,7 @@ public class TopsyTurvyToUtopIRTransformerTests
     {
         TopsyTurvyToUtopIRTransformer transformerWithEmptyCatalogue = new(new InstructionDetailVariableFormatter(), externalFunctions: BindingCatalogue.Empty);
         ProgramNode program = Programme(
-            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, Type = LiteralType.String, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "Greeting", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.String, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             new InputNode { Target = "Greeting", Span = PlaceholderSpan });
 
         Should.Throw<NotSupportedException>(() => transformerWithEmptyCatalogue.Transform(program));
@@ -2809,10 +2809,10 @@ public class TopsyTurvyToUtopIRTransformerTests
                 NameSpan = PlaceholderSpan,
                 Parameters =
                 [
-                    new TypedParameter("Num1", LiteralType.Integer, PlaceholderSpan),
-                    new TypedParameter("Num2", LiteralType.Integer, PlaceholderSpan)
+                    new TypedParameter("Num1", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan),
+                    new TypedParameter("Num2", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)
                 ],
-                ReturnType = LiteralType.Integer,
+                ReturnTypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 Body = [new ReturnNode() { Value = Prefix(Operator.Sum, Identifier("Num1"), Identifier("Num2")), Span = PlaceholderSpan }],
                 Span = PlaceholderSpan
             });
@@ -2853,12 +2853,12 @@ public class TopsyTurvyToUtopIRTransformerTests
             {
                 Name = "Double",
                 NameSpan = PlaceholderSpan,
-                Parameters = [new TypedParameter("N", LiteralType.Integer, PlaceholderSpan)],
-                ReturnType = LiteralType.Integer,
+                Parameters = [new TypedParameter("N", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
+                ReturnTypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan },
                 Body = [new ReturnNode() { Value = Prefix(Operator.Sum, Identifier("N"), Identifier("N")), Span = PlaceholderSpan }],
                 Span = PlaceholderSpan
             },
-            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Assign("result", Prefix(Operator.Summon, Identifier("Double"), IntLiteral(21))));
 
         UtopIRProgram result = transformer.Transform(program);
@@ -2910,7 +2910,7 @@ public class TopsyTurvyToUtopIRTransformerTests
         TopsyTurvyToUtopIRTransformer transformer = new();
         ProgramNode program = Programme(
             new RecogniseNode { Path = ["Aesthetic", "Writing"], Span = PlaceholderSpan },
-            new DeclarationNode { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan });
+            new DeclarationNode { Name = "x", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan });
 
         UtopIRProgram result = transformer.Transform(program);
 
@@ -2927,6 +2927,42 @@ public class TopsyTurvyToUtopIRTransformerTests
     /// <returns>The constructed transformer.</returns>
     private static TopsyTurvyToUtopIRTransformer TransformerWithTestCatalogue() =>
         new(new InstructionDetailVariableFormatter(), externalFunctions: BindingCatalogue.Create(typeof(TestExternalFunctionBindingClass)));
+
+    /// <summary>
+    /// Tests that a literal beside a narrower variable is cast to the type of the variable when its value fits.
+    /// </summary>
+    [Fact]
+    public void Transform_LiteralFittingOtherOperand_CastsLiteralToOperandType()
+    {
+        ProgramNode program = Programme(
+            new DeclarationNode() { Name = "small", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.SignedByte, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.SignedByte, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            Assign("result", Prefix(Operator.Sum, Identifier("small"), IntLiteral(1))));
+
+        UtopIRProgram result = this.transformer.Transform(program);
+
+        WereInstruction were = result.Functions[0].Body.OfType<WereInstruction>().ShouldHaveSingleItem();
+        were.Value.ShouldBeOfType<LiteralOperand>();
+        were.Type.ShouldBe(UtopIRType.SausageRoll);
+    }
+
+    /// <summary>
+    /// Tests that a variable beside a literal too large for its type is widened to the type of the literal.
+    /// </summary>
+    [Fact]
+    public void Transform_LiteralNotFittingOtherOperand_WidensOtherOperand()
+    {
+        ProgramNode program = Programme(
+            new DeclarationNode() { Name = "small", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.SignedByte, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            new DeclarationNode() { Name = "result", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
+            Assign("result", Prefix(Operator.Sum, Identifier("small"), IntLiteral(1000))));
+
+        UtopIRProgram result = this.transformer.Transform(program);
+
+        WereInstruction were = result.Functions[0].Body.OfType<WereInstruction>().ShouldHaveSingleItem();
+        were.Value.ShouldBeOfType<VariableOperand>().Variable.Name.ShouldBe("small");
+        were.Type.ShouldBe(UtopIRType.Peer);
+    }
 
     /// <summary>
     /// Wraps a list of statements in a minimal <see cref="ProgramNode"/> for transformation.
@@ -3015,4 +3051,30 @@ public class TopsyTurvyToUtopIRTransformerTests
             Value = value,
             Span = PlaceholderSpan
         };
+
+    /// <summary>
+    /// Tests that a literal returned from a function is cast to the return type of the function.
+    /// </summary>
+    [Fact]
+    public void Transform_ReturnedLiteral_CastsToReturnType()
+    {
+        ProgramNode program = Programme(
+            new FunctionDefinitionNode()
+            {
+                Name = "big",
+                NameSpan = PlaceholderSpan,
+                Parameters = [],
+                ReturnTypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Long, Span = PlaceholderSpan },
+                Body = [new ReturnNode() { Value = IntLiteral(7), Span = PlaceholderSpan }],
+                Span = PlaceholderSpan
+            });
+
+        UtopIRProgram result = this.transformer.Transform(program);
+
+        UtopIRFunctionDefinition function = result.Functions.Single(candidate => candidate.Name.EndsWith("big"));
+        WereInstruction were = function.Body[0].ShouldBeOfType<WereInstruction>();
+        were.Type.ShouldBe(UtopIRType.Chancellor);
+        FindInstruction find = function.Body[1].ShouldBeOfType<FindInstruction>();
+        find.Value.ShouldBeOfType<VariableOperand>().Variable.Name.ShouldBe(were.Target.Name);
+    }
 }

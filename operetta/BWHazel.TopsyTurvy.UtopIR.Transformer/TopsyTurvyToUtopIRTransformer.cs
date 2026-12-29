@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
+using BWHazel.TopsyTurvy.TypeSystem;
 using BWHazel.TopsyTurvy.UtopIR.Ast;
 using BWHazel.TopsyTurvy.UtopIR.Transformer.LabelNameFormatters;
 using BWHazel.TopsyTurvy.UtopIR.Transformer.VariableNameFormatters;
@@ -35,6 +36,11 @@ namespace BWHazel.TopsyTurvy.UtopIR.Transformer;
 /// operands would otherwise differ in type, the narrower operand is cast into a temporary register
 /// via an inserted <see cref="WereInstruction"/> before the arithmetic instruction is emitted, so
 /// every <see cref="ArithmeticInstruction"/> the transformer produces always has matching operand types.
+/// </para>
+/// <para>
+/// Where one operand of an arithmetic, bitwise, comparison or ternary expression is a numeric literal, it first takes
+/// the type of the other operand if its value fits, so it is the literal which is cast.  A literal returned from a
+/// function is cast to the return type of the function.
 /// </para>
 /// <para>
 /// ## Constants
@@ -160,6 +166,11 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
     /// to lower an identifier to a <see cref="ParameterOperand"/> instead of a <see cref="VariableOperand"/>.
     /// </remarks>
     private HashSet<string> currentFunctionParameters = [];
+
+    /// <summary>
+    /// The return type of the function being transformed, or <c>null</c> outside a function with one.
+    /// </summary>
+    private UtopIRType? currentReturnType;
 
     /// <summary>
     /// Matches a Topsy Turvy <c>{...}</c> string interpolation placeholder.
@@ -598,6 +609,17 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         UtopIROperand? value = returnNode.Value is null
             ? null
             : this.TransformExpression(returnNode.Value, instructions, declaredTypes);
+
+        if (value is not null
+            && returnNode.Value is not null
+            && this.NumericLiteralValue(returnNode.Value) is not null
+            && this.currentReturnType is UtopIRType returnType
+            && this.IsCastableType(returnType))
+        {
+            UtopIRType valueType = this.InferOperandType(value, declaredTypes);
+            value = this.CastOperandIfNeeded(value, valueType, returnType, instructions, declaredTypes);
+        }
+
         instructions.Add(new FindInstruction(value));
     }
 
@@ -1477,15 +1499,17 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
             }
         }
 
+        UtopIRTermType? mappedReturnType = returnType is null
+            ? null
+            : this.MapTermType(returnType.Value, returnArrayElementType);
+        this.currentReturnType = mappedReturnType?.Type;
+
         foreach (Statement statement in bodyStatements)
         {
             this.TransformStatement(statement, body, declaredTypes);
         }
 
-        UtopIRTermType? mappedReturnType = returnType is null
-            ? null
-            : this.MapTermType(returnType.Value, returnArrayElementType);
-
+        this.currentReturnType = null;
         this.currentFunctionParameters = [];
         return new UtopIRFunctionDefinition(qualifiedName, utopirParameters, mappedReturnType, body);
     }
@@ -1695,7 +1719,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         UtopIRType type1 = this.InferOperandType(operand1, declaredTypes);
         UtopIRType type2 = this.InferOperandType(operand2, declaredTypes);
-        UtopIRType widenedType = this.Widen(type1, type2);
+        UtopIRType widenedType = this.CombineOperandTypes(prefix.Arguments[0], type1, prefix.Arguments[1], type2);
 
         operand1 = this.CastOperandIfNeeded(operand1, type1, widenedType, instructions, declaredTypes);
         operand2 = this.CastOperandIfNeeded(operand2, type2, widenedType, instructions, declaredTypes);
@@ -1786,7 +1810,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         UtopIRType type1 = this.InferOperandType(operand1, declaredTypes);
         UtopIRType type2 = this.InferOperandType(operand2, declaredTypes);
-        UtopIRType widenedType = this.Widen(type1, type2);
+        UtopIRType widenedType = this.CombineOperandTypes(prefix.Arguments[0], type1, prefix.Arguments[1], type2);
 
         operand1 = this.CastOperandIfNeeded(operand1, type1, widenedType, instructions, declaredTypes);
         operand2 = this.CastOperandIfNeeded(operand2, type2, widenedType, instructions, declaredTypes);
@@ -1823,7 +1847,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         UtopIRType type1 = this.InferOperandType(operand1, declaredTypes);
         UtopIRType type2 = this.InferOperandType(operand2, declaredTypes);
-        UtopIRType widenedType = this.Widen(type1, type2);
+        UtopIRType widenedType = this.CombineOperandTypes(prefix.Arguments[0], type1, prefix.Arguments[1], type2);
 
         operand1 = this.CastOperandIfNeeded(operand1, type1, widenedType, instructions, declaredTypes);
         operand2 = this.CastOperandIfNeeded(operand2, type2, widenedType, instructions, declaredTypes);
@@ -1937,7 +1961,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
 
         UtopIRType trueType = this.InferExpressionType(ternary.TrueValue, declaredTypes);
         UtopIRType falseType = this.InferExpressionType(ternary.FalseValue, declaredTypes);
-        UtopIRType widenedType = this.Widen(trueType, falseType);
+        UtopIRType widenedType = this.CombineOperandTypes(ternary.TrueValue, trueType, ternary.FalseValue, falseType);
 
         string conditionOperandName = this.OperandName(conditionOperand).TrimStart('_');
         string sharedTemporaryName = this.formatter.CreateName("ternary", conditionOperandName);
@@ -1987,6 +2011,72 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         instructions.Add(new WereInstruction(temporaryVariable, operand, targetType));
         declaredTypes[temporaryVariableName] = targetType;
         return new VariableOperand(temporaryVariable);
+    }
+
+    /// <summary>
+    /// Gets the type in which two operands are combined.
+    /// </summary>
+    /// <remarks>
+    /// Where one of the operands is a numeric literal, it first takes the type of the other if its value fits.  The
+    /// result is then the wider of the operand types.
+    /// </remarks>
+    /// <param name="first">The first operand expression.</param>
+    /// <param name="firstType">The type of the first operand on its own.</param>
+    /// <param name="second">The second operand expression.</param>
+    /// <param name="secondType">The type of the second operand on its own.</param>
+    /// <returns>The type both operands are to be cast to.</returns>
+    private UtopIRType CombineOperandTypes(Expression first, UtopIRType firstType, Expression second, UtopIRType secondType)
+    {
+        object? firstLiteral = this.NumericLiteralValue(first);
+        object? secondLiteral = this.NumericLiteralValue(second);
+
+        if (firstLiteral is not null && secondLiteral is null && this.LiteralFits(firstLiteral, secondType))
+        {
+            firstType = secondType;
+        }
+        else if (secondLiteral is not null && firstLiteral is null && this.LiteralFits(secondLiteral, firstType))
+        {
+            secondType = firstType;
+        }
+
+        return this.Widen(firstType, secondType);
+    }
+
+    /// <summary>
+    /// Gets the value of an expression which is written as a numeric literal.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The literal value, or <c>null</c> if the expression is not a numeric literal.</returns>
+    private object? NumericLiteralValue(Expression expression) =>
+        expression is LiteralNode { Value: int or long or double } literal
+            ? literal.Value
+            : null;
+
+    /// <summary>
+    /// Determines whether a numeric literal can take a type.
+    /// </summary>
+    /// <param name="value">The literal value.</param>
+    /// <param name="type">The type to take.</param>
+    /// <returns><c>true</c> if <paramref name="type"/> is numeric and can hold the value, otherwise <c>false</c>.</returns>
+    private bool LiteralFits(object value, UtopIRType type)
+    {
+        LiteralType? kind = type switch
+        {
+            UtopIRType.Chancellor => LiteralType.Long,
+            UtopIRType.Peer => LiteralType.Integer,
+            UtopIRType.Pirate => LiteralType.Short,
+            UtopIRType.SausageRoll => LiteralType.SignedByte,
+            UtopIRType.StandingChancellor => LiteralType.UnsignedLong,
+            UtopIRType.StandingPeer => LiteralType.UnsignedInteger,
+            UtopIRType.StandingPirate => LiteralType.UnsignedShort,
+            UtopIRType.StandingSausageRoll => LiteralType.Byte,
+            UtopIRType.Fathom => LiteralType.Double,
+            UtopIRType.Foot => LiteralType.Single,
+            _ => null
+        };
+
+        return kind is LiteralType numericKind
+            && TypeRules.CheckNumericLiteral(value, new ScalarType(numericKind)) == NumericLiteralFit.Fits;
     }
 
     /// <summary>
@@ -2486,7 +2576,7 @@ public sealed class TopsyTurvyToUtopIRTransformer(ITemporaryVariableNameFormatte
         PrefixExpressionNode prefix when prefix.Operator == Operator.InversionOf => this.InferExpressionType(prefix.Arguments[0], declaredTypes),
         PrefixExpressionNode prefix when prefix.Operator is Operator.TranspositionUp or Operator.TranspositionDown => this.InferExpressionType(prefix.Arguments[0], declaredTypes),
         PrefixExpressionNode prefix when this.IsComparisonOperator(prefix.Operator) || this.IsLogicalOperator(prefix.Operator) => UtopIRType.Decree,
-        PrefixExpressionNode prefix when this.IsArithmeticOperator(prefix.Operator) || this.IsBitwiseOperator(prefix.Operator) => this.Widen(this.InferExpressionType(prefix.Arguments[0], declaredTypes), this.InferExpressionType(prefix.Arguments[1], declaredTypes)),
+        PrefixExpressionNode prefix when this.IsArithmeticOperator(prefix.Operator) || this.IsBitwiseOperator(prefix.Operator) => this.CombineOperandTypes(prefix.Arguments[0], this.InferExpressionType(prefix.Arguments[0], declaredTypes), prefix.Arguments[1], this.InferExpressionType(prefix.Arguments[1], declaredTypes)),
         ExpressionCastNode cast => this.MapType(cast.NewType),
         _ => throw new NotSupportedException($"Expression type '{expression.GetType().Name}' has no inferable type.")
     };

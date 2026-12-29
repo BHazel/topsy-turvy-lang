@@ -1,6 +1,7 @@
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -19,7 +20,11 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "x",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             InitialValue = IntegerLiteral(42),
             Span = PlaceholderSpan,
         };
@@ -40,7 +45,11 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "x",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             IsConstant = true,
             Span = PlaceholderSpan,
         };
@@ -60,7 +69,11 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "x",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan,
         };
 
@@ -135,7 +148,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            PointeeType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             InitialValue = new AddressOfExpressionNode { VariableName = "Number", Span = PlaceholderSpan },
             Span = PlaceholderSpan,
         };
@@ -156,7 +169,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            PointeeType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             Span = PlaceholderSpan,
         };
 
@@ -175,7 +188,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            PointeeType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             IsConstant = true,
             Span = PlaceholderSpan,
         };
@@ -195,7 +208,7 @@ public class VisualGraphBuilderDeclarationAssignmentTests : VisualGraphBuilderTe
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            PointeeType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             Span = PlaceholderSpan,
         };
 

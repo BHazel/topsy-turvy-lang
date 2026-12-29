@@ -11,7 +11,7 @@ namespace BWHazel.TopsyTurvy.Cli;
 /// </summary>
 /// <remarks>
 /// Serialises nodes polymorphically adding a <c>$type</c> discriminator field containing the
-/// runtime class name.
+/// runtime class name.  Properties marked with <see cref="JsonIgnoreAttribute"/> are not serialised.
 /// </remarks>
 public class NodeJsonConverter : JsonConverter<Node>
 {
@@ -34,6 +34,11 @@ public class NodeJsonConverter : JsonConverter<Node>
 
         foreach (PropertyInfo property in runtimeType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
+            if (property.IsDefined(typeof(JsonIgnoreAttribute)))
+            {
+                continue;
+            }
+
             string propertyName = options.PropertyNamingPolicy?.ConvertName(property.Name) ?? property.Name;
             writer.WritePropertyName(propertyName);
             JsonSerializer.Serialize(writer, property.GetValue(value), property.PropertyType, options);

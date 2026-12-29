@@ -1,7 +1,8 @@
 using System.Linq;
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -33,8 +34,8 @@ public class VisualGraphToAstConverterProgramTests : VisualGraphToAstConverterTe
     [Fact]
     public void RoundTrip_PrincipalBlockDeclarations_CollectsAllFloatingDeclarationsInOrder()
     {
-        DeclarationNode first = new() { Name = "a", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan };
-        DeclarationNode second = new() { Name = "b", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan };
+        DeclarationNode first = new() { Name = "a", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan };
+        DeclarationNode second = new() { Name = "b", NameSpan = PlaceholderSpan, TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan };
         PrincipalBlockNode principals = new() { Declarations = [first, second], Span = PlaceholderSpan };
 
         ProgramNode reconstructed = RoundTrip(WrapInProgram(principals));

@@ -390,7 +390,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             ? this.EvaluateExpression(node.InitialValue, environment)
             : GetDefaultValue(node.Type);
 
-        TopsyTurvyType declaredType = DeclaredTypes.From(node.Type, elementType: null, pointeeType: null);
+        TopsyTurvyType declaredType = TypeResolver.Resolve(node.TypeAnnotation);
         environment.Declare(node.Name, value.ConvertTo(declaredType), isConstant: node.IsConstant);
     }
 
@@ -427,7 +427,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
                 node.Span);
         }
 
-        TopsyTurvyType elementType = DeclaredTypes.From(node.ElementType, elementType: null, pointeeType: null);
+        TopsyTurvyType elementType = TypeResolver.Resolve(node.TypeAnnotation.Element);
         List<TopsyTurvyValue> elements = size.HasValue
             ? [.. Enumerable.Repeat(GetDefaultValue(node.ElementType), (int)size.Value)]
             : [.. node.InitialValues.Select(expression => this.EvaluateExpression(expression, environment).ConvertTo(elementType))];
@@ -455,7 +455,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             ? this.EvaluateExpression(node.InitialValue, environment)
             : TopsyTurvyValue.Null();
 
-        PointerType declaredType = new(DeclaredTypes.From(node.PointeeType, elementType: null, pointeeType: null));
+        PointerType declaredType = new(TypeResolver.Resolve(node.TypeAnnotation.Pointee));
         environment.Declare(node.Name, value.ConvertTo(declaredType), isConstant: node.IsConstant);
     }
 
@@ -1739,7 +1739,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         FunctionDefinitionNode function = ResolveOverload(
             functionName,
             resolution.UserFunctions!,
-            static candidate => [.. candidate.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType))],
+            static candidate => [.. candidate.Parameters.Select(static parameter => TypeResolver.Resolve(parameter.TypeAnnotation))],
             argumentTypes,
             span);
 
@@ -1747,7 +1747,7 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
         for (int i = 0; i < function.Parameters.Count; i++)
         {
             TypedParameter parameter = function.Parameters[i];
-            TopsyTurvyType parameterType = DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType);
+            TopsyTurvyType parameterType = TypeResolver.Resolve(parameter.TypeAnnotation);
             scope.Declare(parameter.Name, arguments[i].ConvertTo(parameterType));
         }
 
@@ -1772,7 +1772,9 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
             this.executionObserver?.OnFunctionExit(functionName);
         }
 
-        TopsyTurvyType returnType = DeclaredTypes.FromReturn(function.ReturnType, function.ReturnArrayElementType, function.ReturnPointeeType);
+        TopsyTurvyType returnType = function.ReturnTypeAnnotation is null
+            ? new VoidType()
+            : TypeResolver.Resolve(function.ReturnTypeAnnotation);
         return returnType is VoidType
             ? returnValue
             : returnValue.ConvertTo(returnType);

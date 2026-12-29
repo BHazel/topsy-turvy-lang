@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Analysis;
 
@@ -145,7 +146,7 @@ public class SymbolTable
             DeclaredType = returnType,
             DeclaredArrayElementType = returnArrayElementType,
             TypedParameters = [.. parameters.Select(static parameter =>
-                new TypedParameter(parameter.Name, parameter.Type, new SourceSpan(new(0, 0), new(0, 0)), parameter.ArrayElementType))],
+                new TypedParameter(parameter.Name, LegacyTypeKinds.Annotate(parameter.Type, parameter.ArrayElementType, pointeeKind: null, new(new(0, 0), new(0, 0))), new(new(0, 0), new(0, 0))))],
             Documentation = documentation
         };
 

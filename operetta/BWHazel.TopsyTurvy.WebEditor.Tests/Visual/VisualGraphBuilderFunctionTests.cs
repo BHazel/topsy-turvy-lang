@@ -1,7 +1,8 @@
 using System.Linq;
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -74,7 +75,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "compute",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("x", LiteralType.Integer, PlaceholderSpan)],
+            Parameters = [new TypedParameter("x", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -98,7 +99,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "sumArray",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("nums", LiteralType.Array, PlaceholderSpan, LiteralType.Integer)],
+            Parameters = [new TypedParameter("nums", LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan), PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -122,8 +123,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "makeArray",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Array,
-            ReturnArrayElementType = LiteralType.Integer,
+            ReturnTypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
             Body = [],
             Span = PlaceholderSpan
         };
@@ -145,7 +145,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "increment",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.Integer)],
+            Parameters = [new TypedParameter("target", LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan), PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -169,8 +169,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "locate",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Pointer,
-            ReturnPointeeType = LiteralType.Integer,
+            ReturnTypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             Body = [],
             Span = PlaceholderSpan
         };
@@ -193,7 +192,11 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "compute",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Integer,
+            ReturnTypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Body = [],
             Span = PlaceholderSpan
         };

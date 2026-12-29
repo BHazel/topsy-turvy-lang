@@ -54,4 +54,41 @@ public class TypeResolverTests
 
         Should.Throw<NotSupportedException>(resolve);
     }
+
+    /// <summary>
+    /// Tests that a written <c>NAUGHT</c> resolves to the null type.
+    /// </summary>
+    [Fact]
+    public void Resolve_NaughtAnnotation_ResolvesToNullType()
+    {
+        ScalarTypeAnnotation annotation = new()
+        {
+            Kind = LiteralType.Null,
+            Span = new(new(1, 1), new(1, 2))
+        };
+
+        TopsyTurvyType result = TypeResolver.Resolve(annotation);
+
+        result.ShouldBe(new NullType());
+    }
+
+    /// <summary>
+    /// Tests that <c>NAUGHT</c> as an element or pointee type resolves to an unknown inner type.
+    /// </summary>
+    [Fact]
+    public void Resolve_NaughtInnerAnnotation_ResolvesInnerToErrorType()
+    {
+        SourceSpan span = new(new(1, 1), new(1, 2));
+        ScalarTypeAnnotation naught = new()
+        {
+            Kind = LiteralType.Null,
+            Span = span
+        };
+
+        TopsyTurvyType array = TypeResolver.Resolve(new ArrayTypeAnnotation() { Element = naught, Span = span });
+        TopsyTurvyType pointer = TypeResolver.Resolve(new PointerTypeAnnotation() { Pointee = naught, Span = span });
+
+        array.ShouldBe(new ArrayType(new ErrorType()));
+        pointer.ShouldBe(new PointerType(new ErrorType()));
+    }
 }

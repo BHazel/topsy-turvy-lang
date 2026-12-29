@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Parser;
 using BWHazel.TopsyTurvy.TypeSystem;
@@ -201,8 +202,8 @@ internal sealed class TypeCheckVisitor
             if (statement is FunctionDefinitionNode function)
             {
                 FunctionSignature signature = new(
-                    [.. function.Parameters.Select(static parameter => DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType))],
-                    DeclaredTypes.FromReturn(function.ReturnType, function.ReturnArrayElementType, function.ReturnPointeeType));
+                    [.. function.Parameters.Select(static parameter => TypeResolver.Resolve(parameter.TypeAnnotation))],
+                    ResolveReturnType(function.ReturnTypeAnnotation));
 
                 string key = QualifyName(namespacePrefix, function.Name);
                 bool isDuplicate = this.model.GetFunctionSignatures(key)
@@ -335,7 +336,7 @@ internal sealed class TypeCheckVisitor
             return;
         }
 
-        TopsyTurvyType declaredType = DeclaredTypes.From(node.Type, elementType: null, pointeeType: null);
+        TopsyTurvyType declaredType = TypeResolver.Resolve(node.TypeAnnotation);
         this.DeclareSymbol(node.Name, declaredType);
         if (node.InitialValue is null)
         {
@@ -385,7 +386,7 @@ internal sealed class TypeCheckVisitor
             }
         }
 
-        TopsyTurvyType elementType = DeclaredTypes.From(node.ElementType, elementType: null, pointeeType: null);
+        TopsyTurvyType elementType = TypeResolver.Resolve(node.TypeAnnotation.Element);
         foreach (Expression initialValue in node.InitialValues)
         {
             TopsyTurvyType initialValueType = this.EvaluateExpression(initialValue);
@@ -427,7 +428,7 @@ internal sealed class TypeCheckVisitor
             return;
         }
 
-        PointerType declaredType = new(DeclaredTypes.From(node.PointeeType, elementType: null, pointeeType: null));
+        PointerType declaredType = new(TypeResolver.Resolve(node.TypeAnnotation.Pointee));
         this.DeclareSymbol(node.Name, declaredType);
 
         if (node.InitialValue is not null)
@@ -884,7 +885,7 @@ internal sealed class TypeCheckVisitor
     private void CheckFunctionDefinition(FunctionDefinitionNode node)
     {
         this.PushScope();
-        this.functionReturnTypeStack.Push(DeclaredTypes.FromReturn(node.ReturnType, node.ReturnArrayElementType, node.ReturnPointeeType));
+        this.functionReturnTypeStack.Push(ResolveReturnType(node.ReturnTypeAnnotation));
 
         if (node.ReturnType == LiteralType.Pointer && node.ReturnPointeeType is null or LiteralType.Null)
         {
@@ -902,7 +903,7 @@ internal sealed class TypeCheckVisitor
 
         foreach (TypedParameter parameter in node.Parameters)
         {
-            this.DeclareSymbol(parameter.Name, DeclaredTypes.From(parameter.Type, parameter.ArrayElementType, parameter.PointeeType));
+            this.DeclareSymbol(parameter.Name, TypeResolver.Resolve(parameter.TypeAnnotation));
 
             if (parameter.Type == LiteralType.Pointer && parameter.PointeeType is null or LiteralType.Null)
             {
@@ -924,6 +925,16 @@ internal sealed class TypeCheckVisitor
     }
 
     /// <summary>
+    /// Resolves the written return type of a function.
+    /// </summary>
+    /// <param name="annotation">The written return type, or <c>null</c> for a function without one.</param>
+    /// <returns>The return type, which is <see cref="VoidType"/> for a function without one.</returns>
+    private static TopsyTurvyType ResolveReturnType(TypeAnnotation? annotation) =>
+        annotation is null
+            ? new VoidType()
+            : TypeResolver.Resolve(annotation);
+
+    /// <summary>
     /// Evaluates the type of an expression.
     /// </summary>
     /// <param name="expression">The expression to evaluate.</param>
@@ -939,7 +950,7 @@ internal sealed class TypeCheckVisitor
             LiteralNode literal => InferLiteralNode(literal),
             IdentifierNode identifier => this.InferIdentifier(identifier),
             TernaryExpressionNode ternary => this.InferTernary(ternary),
-            ExpressionCastNode cast => DeclaredTypes.From(cast.NewType, elementType: null, pointeeType: null),
+            ExpressionCastNode cast => TypeResolver.Resolve(cast.TypeAnnotation),
             ArrayIndexNode arrayIndex => this.InferArrayIndex(arrayIndex),
             ArrayLengthNode arrayLength => this.InferArrayLength(arrayLength),
             AddressOfExpressionNode addressOf => this.InferAddressOf(addressOf),

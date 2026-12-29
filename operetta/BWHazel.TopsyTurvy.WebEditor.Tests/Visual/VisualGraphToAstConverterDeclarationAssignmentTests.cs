@@ -1,9 +1,10 @@
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -22,7 +23,11 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
         {
             Name = "x",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             IsConstant = true,
             InitialValue = new LiteralNode() { Value = 42, Type = LiteralType.Integer, Span = PlaceholderSpan },
             Span = PlaceholderSpan,
@@ -47,7 +52,7 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
             InitialValues = [
                 new LiteralNode() { Value = 1, Type = LiteralType.Integer, Span = PlaceholderSpan },
                 new LiteralNode() { Value = 2, Type = LiteralType.Integer, Span = PlaceholderSpan },
@@ -74,7 +79,7 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
             SizeExpression = IntegerLiteral(5),
             InitialValues = [],
             Span = PlaceholderSpan,
@@ -132,7 +137,17 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
     [Fact]
     public void Factory_Declaration_ReconstructsFromVisualNodePropertiesNotAst()
     {
-        DeclarationNode declaration = new() { Name = "x", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan };
+        DeclarationNode declaration = new()
+        {
+            Name = "x",
+            NameSpan = PlaceholderSpan,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
+            Span = PlaceholderSpan
+        };
 
         ProgramNode reconstructed = RoundTripAsFactory(WrapInProgram(declaration), "DeclarationNode");
 
@@ -147,7 +162,14 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
     [Fact]
     public void Factory_ArrayDeclarationWithNoWiredPorts_UsesStaticFactoryPath()
     {
-        ArrayDeclarationNode declaration = new() { Name = "items", NameSpan = PlaceholderSpan, ElementType = LiteralType.Integer, InitialValues = [], Span = PlaceholderSpan };
+        ArrayDeclarationNode declaration = new()
+        {
+            Name = "items",
+            NameSpan = PlaceholderSpan,
+            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
+            InitialValues = [],
+            Span = PlaceholderSpan
+        };
 
         ProgramNode reconstructed = RoundTripAsFactory(WrapInProgram(declaration), "ArrayDeclarationNode");
 
@@ -168,7 +190,7 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.ArrayOf(LiteralType.Integer, PlaceholderSpan),
             SizeExpression = IntegerLiteral(5),
             InitialValues = [],
             Span = PlaceholderSpan
@@ -192,7 +214,18 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
     [Fact]
     public void Factory_ArrayDeclarationTypeSwitchedFromScalar_UsesArrayDeclarationFromFactoryPath()
     {
-        DeclarationNode scalar = new() { Name = "items", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan };
+        DeclarationNode scalar = new()
+        {
+            Name = "items",
+            NameSpan = PlaceholderSpan,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
+            Span = PlaceholderSpan
+        };
+
         BlazorDiagram diagram = Build(WrapInProgram(scalar));
 
         TopsyTurvyVisualNodeModel node = diagram.Nodes.OfType<TopsyTurvyVisualNodeModel>().Single(n => n.StatementType == "DeclarationNode");
@@ -233,7 +266,7 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
         {
             Name = "NumberPointer",
             NameSpan = PlaceholderSpan,
-            PointeeType = LiteralType.Integer,
+            TypeAnnotation = LegacyTypeKinds.PointerTo(LiteralType.Integer, PlaceholderSpan),
             IsConstant = true,
             InitialValue = new AddressOfExpressionNode { VariableName = "Number", Span = PlaceholderSpan },
             Span = PlaceholderSpan,
@@ -277,7 +310,18 @@ public class VisualGraphToAstConverterDeclarationAssignmentTests : VisualGraphTo
     [Fact]
     public void Factory_PointerDeclarationTypeSwitchedFromScalar_UsesPointerDeclarationFromFactoryPath()
     {
-        DeclarationNode scalar = new() { Name = "NumberPointer", NameSpan = PlaceholderSpan, Type = LiteralType.Integer, Span = PlaceholderSpan };
+        DeclarationNode scalar = new()
+        {
+            Name = "NumberPointer",
+            NameSpan = PlaceholderSpan,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
+            Span = PlaceholderSpan
+        };
+
         BlazorDiagram diagram = Build(WrapInProgram(scalar));
 
         TopsyTurvyVisualNodeModel node = diagram.Nodes.OfType<TopsyTurvyVisualNodeModel>().Single(n => n.StatementType == "DeclarationNode");

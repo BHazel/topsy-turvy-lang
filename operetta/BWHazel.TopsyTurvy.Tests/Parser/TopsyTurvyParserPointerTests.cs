@@ -1,4 +1,5 @@
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Parser;
 
 namespace BWHazel.TopsyTurvy.Tests.Parser;
@@ -23,6 +24,21 @@ public class TopsyTurvyParserPointerTests
         node.PointeeType.ShouldBe(LiteralType.Integer);
         node.IsConstant.ShouldBeFalse();
         node.InitialValue.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a pointer declaration produces a <see cref="PointerDeclarationNode"/> with its written type and the spans of each part set correctly.
+    /// </summary>
+    [Fact]
+    public void Parse_PointerDeclaration_SetsTypeAnnotationSpans()
+    {
+        PointerDeclarationNode node = this.ParseFirstStatement<PointerDeclarationNode>(
+            "PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER");
+
+        ScalarTypeAnnotation pointee = node.TypeAnnotation.Pointee.ShouldBeOfType<ScalarTypeAnnotation>();
+        pointee.Kind.ShouldBe(LiteralType.Integer);
+        (pointee.Span.End.Column - pointee.Span.Start.Column).ShouldBe("PEER".Length);
+        (node.TypeAnnotation.Span.End.Column - node.TypeAnnotation.Span.Start.Column).ShouldBe("GALLERY PICTURE OF PEER".Length);
     }
 
     /// <summary>

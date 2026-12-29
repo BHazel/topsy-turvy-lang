@@ -1,10 +1,11 @@
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
 using Blazor.Diagrams.Core.Models.Base;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -238,7 +239,11 @@ public class VisualGraphToAstConverterExpressionTests : VisualGraphToAstConverte
         ExpressionCastNode cast = new()
         {
             Expression = new LiteralNode() { Value = 1, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            NewType = LiteralType.Double,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Double,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan
         };
 

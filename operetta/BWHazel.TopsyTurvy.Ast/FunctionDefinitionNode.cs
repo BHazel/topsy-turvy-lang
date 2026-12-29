@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
+using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
 
@@ -10,20 +12,14 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// This corresponds to the <c>IT IS MY DUTY TO PERFORM</c> ... <c>MY DUTY IS DISCHARGED.</c>
 /// function definition block in Topsy Turvy.  Every function definition consists of a
 /// <see cref="Name"/> for the function, a list of typed <see cref="Parameters"/>, an optional
-/// <see cref="ReturnType"/>, and a <see cref="Body"/> of <see cref="Statement"/>s to execute
+/// <see cref="ReturnTypeAnnotation"/>, and a <see cref="Body"/> of <see cref="Statement"/>s to execute
 /// when the function is called.
 /// </para>
 /// <para>
-/// Each parameter carries its name, declared <see cref="LiteralType"/>, and source location as a
-/// single <see cref="TypedParameter"/>, along with the element type of an array parameter or the pointee type of a
-/// pointer parameter.  The <see cref="ReturnType"/> is <c>null</c> for void
-/// functions (those declared without <c>TO FIND</c>).  When non-null it holds the
-/// <see cref="LiteralType"/> that every <see cref="ReturnNode"/> in the body must evaluate to.
-/// </para>
-/// <para>
-/// When <see cref="ReturnType"/> is <see cref="LiteralType.Array"/>, <see cref="ReturnArrayElementType"/>
-/// holds the declared element type.  Likewise, when it is <see cref="LiteralType.Pointer"/>,
-/// <see cref="ReturnPointeeType"/> holds the declared pointee type.
+/// Each parameter carries its name, declared type, and source location as a single <see cref="TypedParameter"/>.
+/// The <see cref="ReturnTypeAnnotation"/> is <c>null</c> for void functions (those declared without <c>TO FIND</c>).
+/// When non-null it holds the type that every <see cref="ReturnNode"/> in the body must evaluate to.  Parameter and
+/// return types are written as <see cref="TypeAnnotation"/>, which for an array or a pointer also holds the element or pointee type.
 /// </para>
 /// <para>
 /// For example, the following function sums the number of Conservative and Liberal lords:
@@ -37,7 +33,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// would be represented in the AST as a <see cref="FunctionDefinitionNode"/> with:
 /// * The <see cref="Name"/> property set to <c>TotalLords</c>.
 /// * The <see cref="Parameters"/> property set to a list of two <see cref="TypedParameter"/> records: <c>Conservatives AS A PEER</c> and <c>Liberals AS A PEER</c>.
-/// * The <see cref="ReturnType"/> property set to <see cref="LiteralType.Integer"/>.
+/// * The <see cref="ReturnTypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c>.
 /// * The <see cref="Body"/> property set to a list containing a single <see cref="ReturnNode"/>.
 /// </para>
 /// <para>
@@ -49,10 +45,30 @@ namespace BWHazel.TopsyTurvy.Ast;
 ///     Name = "TotalLords",
 ///     Parameters =
 ///     [
-///         new TypedParameter("Conservatives", LiteralType.Integer, new() { /* ... */ }),
-///         new TypedParameter("Liberals", LiteralType.Integer, new() { /* ... */ })
+///         new TypedParameter(
+///             "Conservatives",
+///             new ScalarTypeAnnotation()
+///             {
+///                 Kind = LiteralType.Integer,
+///                 Span = new() { /* ... */ }
+///             },
+///             new() { /* ... */ }
+///         ),
+///         new TypedParameter(
+///             "Liberals",
+///             new ScalarTypeAnnotation()
+///             {
+///                 Kind = LiteralType.Integer,
+///                 Span = new() { /* ... */ }
+///             },
+///             new() { /* ... */ }
+///         )
 ///     ],
-///     ReturnType = LiteralType.Integer,
+///     ReturnTypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Integer,
+///         Span = new() { /* ... */ }
+///     },
 ///     Body =
 ///     [
 ///         new ReturnNode()
@@ -102,17 +118,27 @@ public class FunctionDefinitionNode : Statement
     /// <summary>
     /// Gets or initialises the declared return type of the function, or <c>null</c> if the function is void.
     /// </summary>
-    public LiteralType? ReturnType { get; init; }
+    public TypeAnnotation? ReturnTypeAnnotation { get; init; }
 
     /// <summary>
-    /// Gets or initialises the declared element type, when <see cref="ReturnType"/> is <see cref="LiteralType.Array"/>; otherwise <c>null</c>.
+    /// Gets the kind of the return type, or <c>null</c> if the function is void.
     /// </summary>
-    public LiteralType? ReturnArrayElementType { get; init; }
+    [JsonIgnore]
+    public LiteralType? ReturnType => this.ReturnTypeAnnotation is null
+        ? null
+        : LegacyTypeKinds.KindOf(this.ReturnTypeAnnotation);
 
     /// <summary>
-    /// Gets or initialises the declared pointee type, when <see cref="ReturnType"/> is <see cref="LiteralType.Pointer"/>; otherwise <c>null</c>.
+    /// Gets the element kind of a returned array, otherwise <c>null</c>.
     /// </summary>
-    public LiteralType? ReturnPointeeType { get; init; }
+    [JsonIgnore]
+    public LiteralType? ReturnArrayElementType => LegacyTypeKinds.ElementKindOf(this.ReturnTypeAnnotation);
+
+    /// <summary>
+    /// Gets the pointee kind of a returned pointer, otherwise <c>null</c>.
+    /// </summary>
+    [JsonIgnore]
+    public LiteralType? ReturnPointeeType => LegacyTypeKinds.PointeeKindOf(this.ReturnTypeAnnotation);
 
     /// <summary>
     /// Gets or initialises the block of statements in the function body.
