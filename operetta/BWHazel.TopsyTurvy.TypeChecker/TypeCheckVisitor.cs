@@ -278,6 +278,9 @@ internal sealed class TypeCheckVisitor
             case ThrowNode throwNode:
                 this.CheckThrow(throwNode);
                 break;
+            case ProgrammeReturnNode programmeReturn:
+                this.CheckProgrammeReturn(programmeReturn);
+                break;
             case ReturnNode returnNode:
                 this.CheckReturn(returnNode);
                 break;
@@ -678,6 +681,27 @@ internal sealed class TypeCheckVisitor
         else if (valueType is not (ErrorType or ScalarType { Kind: LiteralType.String }))
         {
             this.Error($"A HIDEOUS CURSE ON requires a YARN value, got {KeywordName(valueType)}.", node.Span);
+        }
+    }
+
+    /// <summary>
+    /// Checks that the exit code of a programme is a <c>PEER</c>.
+    /// </summary>
+    /// <remarks>
+    /// A narrower integer type is accepted, as it widens to <c>PEER</c>.
+    /// </remarks>
+    /// <param name="node">The programme return node to check.</param>
+    private void CheckProgrammeReturn(ProgrammeReturnNode node)
+    {
+        ScalarType peer = new(LiteralType.Integer);
+        TopsyTurvyType valueType = this.EvaluateExpression(node.Value);
+        if (valueType is VoidType)
+        {
+            this.Error($"The exit code of a programme must be {peer.DisplayName}, got void.", node.Span);
+        }
+        else if (!this.CheckAssignable(peer, node.Value, valueType))
+        {
+            this.Error($"The exit code of a programme must be {peer.DisplayName}, got {KeywordName(valueType)}.", node.Span);
         }
     }
 

@@ -1637,6 +1637,55 @@ public class TypeCheckerTests
     }
 
     /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method accepts an exit code of a type which widens to <c>PEER</c>.
+    /// </summary>
+    /// <param name="type">The type of the exit code.</param>
+    /// <param name="value">The value of the exit code.</param>
+    [Theory]
+    [InlineData("PEER", "1")]
+    [InlineData("SAUSAGE-ROLL", "1")]
+    [InlineData("PIRATE", "1")]
+    [InlineData("STANDING PIRATE", "1")]
+    public void Check_ProgrammeReturnOfIntegerWhichWidensToPeer_Succeeds(string type, string value)
+    {
+        TypeCheckResult result = this.Check($$"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME code AS A {{type}} BEING {{value}}
+            AND SO I FIND code
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an exit code which does not widen to <c>PEER</c>.
+    /// </summary>
+    /// <param name="type">The type of the exit code.</param>
+    /// <param name="value">The value of the exit code.</param>
+    /// <param name="message">The expected diagnostic message.</param>
+    [Theory]
+    [InlineData("CHANCELLOR", "1", "The exit code of a programme must be PEER, got CHANCELLOR.")]
+    [InlineData("STANDING PEER", "1", "The exit code of a programme must be PEER, got STANDING PEER.")]
+    [InlineData("FATHOM", "2.5", "The exit code of a programme must be PEER, got FATHOM.")]
+    [InlineData("YARN", "\"x\"", "The exit code of a programme must be PEER, got YARN.")]
+    public void Check_ProgrammeReturnOfOtherType_ReportsError(string type, string value, string message)
+    {
+        TypeCheckResult result = this.Check($$"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME code AS A {{type}} BEING {{value}}
+            AND SO I FIND code
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe(message);
+    }
+
+    /// <summary>
     /// Runs the type checker on the given source code and returns the result.
     /// </summary>
     /// <param name="source">The source code to check.</param>
