@@ -72,8 +72,8 @@ public static class SourceFormatter
         "OTHERWISE,",
         "WHEN ACTING AS",
         "FAILING ALL OF THE ABOVE,",
-        "WITH GRATITUDE",
         "MODIFIED RAPTURE",
+        "DONT GO,",
     ];
 
     /// <summary>
@@ -106,7 +106,7 @@ public static class SourceFormatter
         "AND SO I FIND",
         "IS APPOINTED",
         "UNDER NO OBLIGATION",
-        "WITH GRATITUDE",
+        "DONT GO,",
         "WHEN ACTING AS",
         "DIFFERENCE OF",
         "AS IT WERE",

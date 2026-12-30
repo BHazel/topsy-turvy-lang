@@ -555,25 +555,27 @@ public class TopsyTurvyParserStatementTests
     }
 
     /// <summary>
-    /// Tests that WITH THE GREATEST RESPECT, produces a <see cref="TryCatchNode"/> with populated success and exception blocks.
+    /// Tests that WITH THE GREATEST RESPECT, produces a <see cref="TryCatchNode"/> with populated try, catch and finally blocks.
     /// </summary>
     [Fact]
-    public void Parse_TryCatch_SetsSuccessAndExceptionBlocks()
+    public void Parse_TryCatch_SetsAllBlocks()
     {
         string statements = """
-            WITH THE GREATEST RESPECT, SUMMON risky WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, Err
-                BEHOLD "err"
+            WITH THE GREATEST RESPECT,
+              SUMMON risky WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, Err
+              BEHOLD "err"
+            DONT GO,
+              BEHOLD "done"
             THAT CONCLUDES THE MATTER.
             """;
 
         TryCatchNode node = this.ParseFirstStatement<TryCatchNode>(statements);
 
-        node.Operation.ShouldNotBeNull();
-        node.SuccessBlock.ShouldHaveSingleItem();
-        node.ExceptionBlock.ShouldHaveSingleItem();
+        node.TryBlock.Count.ShouldBe(2);
+        node.CatchBlock.ShouldHaveSingleItem();
+        node.FinallyBlock.ShouldHaveSingleItem();
     }
 
     /// <summary>
@@ -583,11 +585,11 @@ public class TopsyTurvyParserStatementTests
     public void Parse_TryCatch_WithCaughtBinding_SetsCaughtValueName()
     {
         string statements = """
-            WITH THE GREATEST RESPECT, SUMMON risky WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, Grievance
-                BEHOLD Grievance
+            WITH THE GREATEST RESPECT,
+              SUMMON risky WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, Grievance
+              BEHOLD Grievance
             THAT CONCLUDES THE MATTER.
             """;
 
@@ -597,25 +599,25 @@ public class TopsyTurvyParserStatementTests
     }
 
     /// <summary>
-    /// Tests that the <see cref="StatementParser.TryCatch"/> parser correctly parses both the caught binding and the exception block body when both are present.
+    /// Tests that the <see cref="StatementParser.TryCatch"/> parser correctly parses both the caught binding and the catch block body when both are present.
     /// </summary>
     [Fact]
     public void Parse_TryCatch_CaughtBinding_WithBodyStatements_ParsesCorrectly()
     {
         string statements = """
-            WITH THE GREATEST RESPECT, SUMMON risky WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, Disaster
-                BEHOLD Disaster
-                BEHOLD "done"
+            WITH THE GREATEST RESPECT,
+              SUMMON risky WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, Disaster
+              BEHOLD Disaster
+              BEHOLD "done"
             THAT CONCLUDES THE MATTER.
             """;
 
         TryCatchNode node = this.ParseFirstStatement<TryCatchNode>(statements);
 
         node.CaughtValueName.ShouldBe("Disaster");
-        node.ExceptionBlock.Count.ShouldBe(2);
+        node.CatchBlock!.Count.ShouldBe(2);
     }
 
     /// <summary>
@@ -915,11 +917,11 @@ public class TopsyTurvyParserStatementTests
     {
         ProgramNode program = this.parser.Parse("""
             HARK! "Test"
-            WITH THE GREATEST RESPECT, SUMMON doStuff WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, Err
-                BEHOLD "err"
+            WITH THE GREATEST RESPECT,
+              SUMMON doStuff WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, Err
+              BEHOLD "err"
             THAT CONCLUDES THE MATTER.
             FINALE.
             """);
@@ -1052,5 +1054,63 @@ public class TopsyTurvyParserStatementTests
         Statement statement = program.Statements.ShouldHaveSingleItem();
         ExpressionStatement expressionStatement = statement.ShouldBeOfType<ExpressionStatement>();
         return expressionStatement.Expression.ShouldBeOfType<T>();
+    }
+
+    /// <summary>
+    /// Tests that a try-catch block without a finally clause produces a <see cref="TryCatchNode"/> with a null <see cref="TryCatchNode.FinallyBlock"/>.
+    /// </summary>
+    [Fact]
+    public void Parse_TryCatch_WithoutFinally_LeavesFinallyBlockNull()
+    {
+        string statements = """
+            WITH THE GREATEST RESPECT,
+              BEHOLD "ok"
+            MODIFIED RAPTURE, Err
+            THAT CONCLUDES THE MATTER.
+            """;
+
+        TryCatchNode node = this.ParseFirstStatement<TryCatchNode>(statements);
+
+        node.CatchBlock.ShouldNotBeNull().ShouldBeEmpty();
+        node.FinallyBlock.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Tests that a try-catch block without a catch clause produces a <see cref="TryCatchNode"/> with a null <see cref="TryCatchNode.CatchBlock"/>.
+    /// </summary>
+    [Fact]
+    public void Parse_TryCatch_WithoutCatch_LeavesCatchBlockNull()
+    {
+        string statements = """
+            WITH THE GREATEST RESPECT,
+              BEHOLD "ok"
+            DONT GO,
+              BEHOLD "done"
+            THAT CONCLUDES THE MATTER.
+            """;
+
+        TryCatchNode node = this.ParseFirstStatement<TryCatchNode>(statements);
+
+        node.CatchBlock.ShouldBeNull();
+        node.CaughtValueName.ShouldBeNull();
+        node.FinallyBlock.ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// Tests that a malformed try-catch block produces a diagnostic.
+    /// </summary>
+    /// <param name="body">The source between the opening and closing keywords.</param>
+    [Theory]
+    [InlineData("  BEHOLD \"ok\"")]
+    [InlineData("  BEHOLD \"ok\"\nWITH GRATITUDE\nMODIFIED RAPTURE, Err")]
+    [InlineData("DONT GO,\nMODIFIED RAPTURE, Err")]
+    [InlineData("MODIFIED RAPTURE\n  BEHOLD \"ok\"")]
+    public void Parse_TryCatch_Malformed_ProducesDiagnostic(string body)
+    {
+        string source = $"HARK! \"Test\"\nWITH THE GREATEST RESPECT,\n{body}\nTHAT CONCLUDES THE MATTER.\nFINALE.";
+
+        ParseResult result = this.parser.TryParse(source);
+
+        result.Diagnostics.ShouldNotBeEmpty();
     }
 }

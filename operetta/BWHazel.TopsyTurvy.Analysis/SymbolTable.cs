@@ -316,8 +316,9 @@ public class SymbolTable
                 CollectFromStatements(switchNode.DefaultBlock, collectedSymbols, functionOverloads, sourceLines);
                 break;
             case TryCatchNode tryCatch:
-                CollectFromStatements(tryCatch.SuccessBlock, collectedSymbols, functionOverloads, sourceLines);
-                CollectFromStatements(tryCatch.ExceptionBlock, collectedSymbols, functionOverloads, sourceLines);
+                CollectFromStatements(tryCatch.TryBlock, collectedSymbols, functionOverloads, sourceLines);
+                CollectFromStatements(tryCatch.CatchBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
+                CollectFromStatements(tryCatch.FinallyBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
                 break;
             case NamespaceDeclarationNode namespaceDeclaration:
                 AddNamespace(namespaceDeclaration, collectedSymbols, sourceLines);

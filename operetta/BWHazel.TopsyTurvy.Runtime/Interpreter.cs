@@ -867,22 +867,32 @@ public sealed class Interpreter(ITopsyTurvyIO io, BindingCatalogue? externalFunc
     }
 
     /// <summary>
-    /// Executes a try-catch block.
+    /// Executes a try, catch and finally block.
     /// </summary>
     /// <param name="node">The try-catch node.</param>
     /// <param name="environment">The environment.</param>
+    /// <remarks>
+    /// Each block has its own scope.  The finally block is run by a .NET <c>finally</c> block, so it also runs when
+    /// a control-flow signal exception or a runtime error passes through.
+    /// </remarks>
     private void ExecuteTryCatch(TryCatchNode node, TopsyTurvyEnvironment environment)
     {
         try
         {
-            this.EvaluateExpression(node.Operation, environment);
-            this.ExecuteStatements(node.SuccessBlock, environment);
+            this.ExecuteStatements(node.TryBlock, environment.CreateNested());
         }
-        catch (TopsyTurvyThrowException ex)
+        catch (TopsyTurvyThrowException ex) when (node.CatchBlock is not null)
         {
             TopsyTurvyEnvironment catchEnvironment = environment.CreateNested();
-            catchEnvironment.Declare(node.CaughtValueName, ex.ThrowValue);
-            this.ExecuteStatements(node.ExceptionBlock, catchEnvironment);
+            catchEnvironment.Declare(node.CaughtValueName!, ex.ThrowValue);
+            this.ExecuteStatements(node.CatchBlock, catchEnvironment);
+        }
+        finally
+        {
+            if (node.FinallyBlock is not null)
+            {
+                this.ExecuteStatements(node.FinallyBlock, environment.CreateNested());
+            }
         }
     }
 

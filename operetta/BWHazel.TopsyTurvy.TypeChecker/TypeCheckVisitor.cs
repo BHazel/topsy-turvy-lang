@@ -857,21 +857,86 @@ internal sealed class TypeCheckVisitor
     }
 
     /// <summary>
-    /// Checks a try-catch statement for type correctness.
+    /// Checks a try, catch and finally statement for type correctness.
     /// </summary>
     /// <param name="node">The try-catch node to check.</param>
     private void CheckTryCatch(TryCatchNode node)
     {
-        this.EvaluateExpression(node.Operation);
-
         this.PushScope();
-        this.CheckStatements(node.SuccessBlock);
+        this.CheckStatements(node.TryBlock);
         this.PopScope();
 
-        this.PushScope();
-        this.DeclareSymbol(node.CaughtValueName, new ScalarType(LiteralType.String));
-        this.CheckStatements(node.ExceptionBlock);
-        this.PopScope();
+        if (node.CatchBlock is not null)
+        {
+            this.PushScope();
+            this.DeclareSymbol(node.CaughtValueName!, new ScalarType(LiteralType.String));
+            this.CheckStatements(node.CatchBlock);
+            this.PopScope();
+        }
+
+        if (node.FinallyBlock is not null)
+        {
+            this.PushScope();
+            this.CheckStatements(node.FinallyBlock);
+            this.PopScope();
+            this.CheckNoJumpOutOfFinally(node.FinallyBlock, inLoop: false, inSwitch: false);
+        }
+    }
+
+    /// <summary>
+    /// Reports each statement which would transfer control out of a finally block.
+    /// </summary>
+    /// <remarks>
+    /// A nested finally block is skipped, as it is checked in its own right.  A <c>THAT WILL DO.</c> may leave a
+    /// switch as well as a loop, whereas a <c>ONCE MORE.</c> always needs a loop.
+    /// </remarks>
+    /// <param name="statements">The statements to search.</param>
+    /// <param name="inLoop">Whether the statements are within a loop which is itself within the finally block.</param>
+    /// <param name="inSwitch">Whether the statements are within a switch which is itself within the finally block.</param>
+    private void CheckNoJumpOutOfFinally(IReadOnlyList<Statement> statements, bool inLoop, bool inSwitch)
+    {
+        foreach (Statement statement in statements)
+        {
+            switch (statement)
+            {
+                case ReturnNode or ProgrammeReturnNode:
+                    this.Error("A return cannot appear in a DONT GO, block.", statement.Span);
+                    break;
+                case BreakNode when !inLoop && !inSwitch:
+                    this.Error("THAT WILL DO. cannot leave a DONT GO, block.", statement.Span);
+                    break;
+                case ContinueNode when !inLoop:
+                    this.Error("ONCE MORE. cannot leave a DONT GO, block.", statement.Span);
+                    break;
+                case ConditionalNode conditional:
+                    this.CheckNoJumpOutOfFinally(conditional.TrueBlock, inLoop, inSwitch);
+                    foreach (ElseIfBranch branch in conditional.ElseIfs)
+                    {
+                        this.CheckNoJumpOutOfFinally(branch.Block, inLoop, inSwitch);
+                    }
+
+                    this.CheckNoJumpOutOfFinally(conditional.ElseBlock, inLoop, inSwitch);
+                    break;
+                case SwitchNode switchNode:
+                    foreach (SwitchCase switchCase in switchNode.Cases)
+                    {
+                        this.CheckNoJumpOutOfFinally(switchCase.Block, inLoop, inSwitch: true);
+                    }
+
+                    this.CheckNoJumpOutOfFinally(switchNode.DefaultBlock, inLoop, inSwitch: true);
+                    break;
+                case LoopNode loop:
+                    this.CheckNoJumpOutOfFinally(loop.Body, inLoop: true, inSwitch);
+                    break;
+                case GuardNode guard:
+                    this.CheckNoJumpOutOfFinally(guard.ElseBlock, inLoop, inSwitch);
+                    break;
+                case TryCatchNode tryCatch:
+                    this.CheckNoJumpOutOfFinally(tryCatch.TryBlock, inLoop, inSwitch);
+                    this.CheckNoJumpOutOfFinally(tryCatch.CatchBlock ?? [], inLoop, inSwitch);
+                    break;
+            }
+        }
     }
 
     /// <summary>

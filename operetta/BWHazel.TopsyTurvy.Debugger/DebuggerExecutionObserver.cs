@@ -301,8 +301,9 @@ internal sealed class DebuggerExecutionObserver : IExecutionObserver
                 SwitchNode switchNode =>
                     switchNode.Cases.SelectMany(switchCase => AllStatements(switchCase.Block))
                         .Concat(AllStatements(switchNode.DefaultBlock)),
-                TryCatchNode tryCatch => AllStatements(tryCatch.SuccessBlock)
-                    .Concat(AllStatements(tryCatch.ExceptionBlock)),
+                TryCatchNode tryCatch => AllStatements(tryCatch.TryBlock)
+                    .Concat(AllStatements(tryCatch.CatchBlock ?? []))
+                    .Concat(AllStatements(tryCatch.FinallyBlock ?? [])),
                 GuardNode guard => AllStatements(guard.ElseBlock),
                 _ => []
             };
