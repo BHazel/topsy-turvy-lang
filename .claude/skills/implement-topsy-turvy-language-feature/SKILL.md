@@ -65,6 +65,28 @@ implementation and produce a brief delta summary:
 
 ---
 
+## Adding a type
+
+A type is one recursive value, `TopsyTurvyType`, and not a `LiteralType` with extra values beside it.  **Never add a property for an inner type** (an element, pointee or field type) to a node, symbol, value or signature: put it inside the type.
+
+For a new type, or a new scalar kind, work through these in addition to the layers below:
+
+| # | Where | What |
+|---|---|---|
+| 1 | `TypeSystem/` and `Ast/Types/` | The `TopsyTurvyType` record with its `DisplayName`, and its `TypeAnnotation`.  A new scalar kind only needs a `LiteralType` value and its name in `LiteralTypeNames`.  Types with their own declaration (structs, classes) compare by declaration identity, and lists of generic arguments need custom equality. |
+| 2 | `TypeSystem/TypeResolver.cs` | Turn the annotation into the type. |
+| 3 | `TypeSystem/TypeRules.cs` | Matching, assignability, comparability, widening and literal fit.  The checker and interpreter both use these, so do not write a second copy in either. |
+| 4 | `Parser/ExpressionParser.cs` | The type keyword parsers, which return annotations. |
+| 5 | `Runtime/` | Storage in `TopsyTurvyValue`, conversion in `ConvertTo` and the default value on declaration. |
+| 6 | `Bindings/ClrTypeMap.cs` | The CLR mapping, if bound functions can use the type. |
+| 7 | `WebEditor/Visual/VisualTypes.cs` | The choices offered and the conversion to and from annotations. |
+| 8 | `UtopIR.Transformer` | Until UtopIR supports the type, reject it with a clear `NotSupportedException`. |
+| 9 | Tests | `Tests/TypeSystem/` for the rules, then each layer above. |
+
+Unhandled types must throw, with no silent fallback.
+
+---
+
 ## Step 3: Implement in layer order
 
 Work through only the layers that are actually affected. Each layer depends
@@ -102,6 +124,8 @@ dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental
 ```
 Fix all errors before continuing. It is much easier to diagnose parse errors
 before the runtime is tangled in.
+
+For type checking, `BWHazel.TopsyTurvy.TypeChecker/TypeCheckVisitor.cs` works in `TopsyTurvyType` values and takes its rules from `TypeRules` and `OverloadResolver`.
 
 ### 3d. `BWHazel.TopsyTurvy.Runtime/`
 
@@ -262,7 +286,7 @@ Four additional files in `WebEditor/Visual/` must be kept in sync with `VisualGr
 
 **`VisualContextMenu.razor`** — The context menu lists every addable node type. Add a `<div class="visual-context-menu-item">` entry in the appropriate section (Statement / Control Flow / Error Handling / Function / Expression) for the new node type. The `@onclick` handler must pass the matching `StatementType` string to `OnAddStatementNode` or `OnAddExpression`.
 
-**`VisualTypeMaps.cs`** — If the feature adds or renames a `LiteralType` enum value, add or update the corresponding entry in `VisualTypeMaps.TypeToKeyword` using the `Keywords.TypeNames.*` constant (never a raw string literal).
+**`VisualTypes.cs`** — If the feature adds a type, check that it is offered and that it converts to and from its `TypeAnnotation` (please see *Adding a type*).  Display names come from `DisplayName`, so do not add a table of names.
 
 ### 3l. Code generator and tests: `Analysis/TopsyTurvyCodeGenerator.cs` and `Tests/Analysis/TopsyTurvyCodeGeneratorTests.cs`
 
@@ -272,7 +296,7 @@ If the feature adds, removes, or renames a statement or expression construct, up
 - Add a new `case` in `WriteStatement` for new statement node types, emitting the correct keyword sequence, indentation (use the `indent` local, `depth + 1` for nested blocks), and terminating punctuation.
 - Add a new `case` in `WriteExpression` for new expression node types.
 - Update `OperatorKeyword` if a new `Operator` enum value is introduced.
-- Update `TypeKeyword` if a new `LiteralType` enum value is introduced.
+- Types are written with `DisplayName`, so a new scalar kind needs no change here; check any new composite type is written correctly.
 - Generated source must satisfy all grammar invariants (I1–I10 in `AGENTS.md`): `IF YOU PLEASE.` on variadic close, full stops on block closers, etc.
 - Verify by parsing the output: `new TopsyTurvyParser().TryParse(generated).Diagnostics` must be empty.
 

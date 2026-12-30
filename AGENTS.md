@@ -234,6 +234,10 @@ The skill also covers the visual editor layer (`VisualGraphBuilder`). Every new 
 
 Use the `/implement-utopir-feature` skill as it is the single source of truth for UtopIR's own layer order (`UtopIR.Ast` → `UtopIR.Parser` → `UtopIR.Transformer` → `UtopIR.Analysis` → `UtopIR.Emitters.Cil`), build checkpoints and per-layer constraints.  Do not confuse this with `/implement-topsy-turvy-language-feature` above: that skill covers changes to Topsy Turvy source syntax itself, this one covers changes to the UtopIR instruction set a Topsy Turvy programme lowers to.  A change that adds a new Topsy Turvy operator with no existing UtopIR equivalent needs both skills, in sequence — the language-feature skill first, so the transformer has an AST node and `Operator` value to map from.
 
+### New Type
+
+A new type, or a new scalar kind, reaches the parser, type checker, interpreter, bindings and visual editor.  Use the `/implement-topsy-turvy-language-feature` skill and follow its **Adding a type** table.  Never add a property for an inner type beside a type: the `TopsyTurvyType` holds it.
+
 ### New REPL Command
 
 | # | File | What to Update |

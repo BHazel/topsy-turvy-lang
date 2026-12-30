@@ -35,7 +35,7 @@ The concrete node types, grouped by their base class, are listed below.
 |`DereferenceAssignmentNode`|Dereference Assignment|Writes a new value through a pointer: `VIEW FROM <pointer> IS APPOINTED <value>`.|
 |`ExpressionCastNode`|Expression Cast|Casts an expression to a new type: `AS IT WERE` ... `AS A`.|
 |`ExpressionStatement`|Expression Statement|Wraps a standalone expression used as a statement, such as a discarded function call.|
-|`FunctionDefinitionNode`|Function Definition|Defines a named function with typed parameters, an optional return type and a body: `IT IS MY DUTY TO PERFORM` ... `MY DUTY IS DISCHARGED.`  Parameters are represented as `TypedParameter` records carrying the name, declared `LiteralType`, source span and, for array and pointer parameters, the element or pointee type.  The optional `TO FIND <type>` clause sets `ReturnType`, with `ReturnArrayElementType` or `ReturnPointeeType` when it is an array or pointer, and a `null` return type indicates a void function.|
+|`FunctionDefinitionNode`|Function Definition|Defines a named function with typed parameters, an optional return type and a body: `IT IS MY DUTY TO PERFORM` ... `MY DUTY IS DISCHARGED.`  Parameters are represented as `TypedParameter` records.  The optional `TO FIND <type>` clause sets `ReturnTypeAnnotation`, and a `null` value indicates a void function.|
 |`GuardNode`|Guard|Evaluates a condition and, if falsy, executes an else block: `YEOMAN <condition> OTHERWISE, <block> UNDER ORDERS.`|
 |`ImportNode`|Import|Imports another `.topsy` file, making its functions available: `PRAY ADMIT`.|
 |`InputNode`|Input|Reads a line from standard input into a variable as a `YARN` (string): `PRAY TELL`.|
@@ -71,12 +71,26 @@ The concrete node types, grouped by their base class, are listed below.
 |Property|Type|Description|
 |-|-|-|
 |`Name`|`string`|The parameter identifier.|
-|`Type`|`LiteralType`|The declared type.|
+|`TypeAnnotation`|`TypeAnnotation`|The declared type, as written.|
 |`Span`|`SourceSpan`|The source position of the parameter declaration.|
-|`ArrayElementType`|`LiteralType?`|The element type when `Type` is `Array`, otherwise `null`.|
-|`PointeeType`|`LiteralType?`|The pointee type when `Type` is `Pointer`, otherwise `null`.|
 
 `NamespaceDeclarationNode` and `RecogniseNode` both carry a `Path` property of type `IReadOnlyList<string>` containing the ordered namespace segments, regardless of whether the source used the long-hand `WITH DISTRICT` form or the short-hand `*` separator to write them.
+
+### Type Annotations
+
+Wherever source code writes a type, the node holds a `TypeAnnotation`, from the `BWHazel.TopsyTurvy.Ast.Types` namespace.  A type annotation is a `Node` of its own, so it has a `Span`.
+
+|Class|Member|Represents|
+|-|-|-|
+|`ScalarTypeAnnotation`|`Kind`|A primitive type which is not made from another type, such as `PEER` or `YARN`.|
+|`ArrayTypeAnnotation`|`Element`|An array (`LITTLE LIST OF`) of another type.|
+|`PointerTypeAnnotation`|`Pointee`|A pointer (`GALLERY PICTURE OF`) another type.|
+
+The `Element` and `Pointee` members are type annotations themselves, so the tree can describe any depth of nesting.  The [Parser](./parser.md) decides which combinations are accepted.
+
+An annotation records only what was written.  What it means is a `TopsyTurvyType`, produced by `TypeResolver` in the `BWHazel.TopsyTurvy.TypeSystem` project and described on the [Type System](./type-system.md#types) page.  The two are kept apart because a parser cannot tell what a name refers to.
+
+Wherever the tree records a type, it is held as one annotation, however complex the type is.
 
 ### Enumerations
 
@@ -193,9 +207,9 @@ would be represented by the following AST:
 
 ```mermaid
 graph TD
-    P["<strong>ProgramNode</strong><br/>Title: <code>Greeting</code>"]
+    P["<strong>ProgramNode</strong><br/>Title: <em>Greeting</em>"]
     P --> PR["<strong>PrintNode</strong>"]
-    PR --> LN["<strong>LiteralNode</strong><br/>Type: <code>String</code><br/>Value: <code>Hello, World!</code>"]
+    PR --> LN["<strong>LiteralNode</strong><br/>Type: <em>String</em><br/>Value: <em>Hello, World!</em>"]
 ```
 
 This minimal programme illustrates the core pattern: `ProgramNode` is always the root of the tree and every statement hangs from it as a child node.  The `PrintNode` holds a single child expression: here a `LiteralNode`, which is evaluated and printed when the interpreter "walks" to it.
@@ -222,29 +236,29 @@ FINALE.
 
 ```mermaid
 graph TD
-    P["<strong>ProgramNode</strong><br/>Title: <code>Walking the Tree</code><br/>Subtitle: <code>A Constitutional Through the Branches</code>"]
+    P["<strong>ProgramNode</strong><br/>Title: <em>Walking the Tree</em><br/>Subtitle: <em>A Constitutional Through the Branches</em>"]
     P --> PB["<strong>PrincipalBlockNode</strong>"]
-    P --> FD["<strong>FunctionDefinitionNode</strong><br/>Name: <code>TotalLords</code><br/>Parameters: <code>Conservatives</code>(<code>PEER</code>), <code>Liberals</code>(<code>PEER</code>)<br/>ReturnType: <code>Integer</code>"]
-    P --> AS["<strong>AssignmentNode</strong><br/>Target: <code>Lords</code>"]
+    P --> FD["<strong>FunctionDefinitionNode</strong><br/>Name: <em>TotalLords</em><br/>Parameters: <em>Conservatives</em>(<em>PEER</em>), <em>Liberals</em>(<em>PEER</em>)<br/>ReturnTypeAnnotation: <em>Integer</em>"]
+    P --> AS["<strong>AssignmentNode</strong><br/>Target: <em>Lords</em>"]
     P --> PR["<strong>PrintNode</strong>"]
 
-    PB --> D1["<strong>DeclarationNode</strong><br/>Name: <code>Lords</code><br/>Type: <code>Integer</code>"]
-    D1 --> D1V["<strong>LiteralNode</strong><br/>Type: <code>Integer</code><br/>Value: <code>0</code>"]
+    PB --> D1["<strong>DeclarationNode</strong><br/>Name: <em>Lords</em><br/>TypeAnnotation: <em>Integer</em>"]
+    D1 --> D1V["<strong>LiteralNode</strong><br/>Type: <em>Integer</em><br/>Value: <em>0</em>"]
 
     FD --> RN["<strong>ReturnNode</strong>"]
-    RN --> SUM["<strong>PrefixExpressionNode</strong><br/>Operator: <code>Sum</code>"]
-    SUM --> C["<strong>IdentifierNode</strong><br/>Name: <code>Conservatives</code>"]
-    SUM --> L["<strong>IdentifierNode</strong><br/>Name: <code>Liberals</code>"]
+    RN --> SUM["<strong>PrefixExpressionNode</strong><br/>Operator: <em>Sum</em>"]
+    SUM --> C["<strong>IdentifierNode</strong><br/>Name: <em>Conservatives</em>"]
+    SUM --> L["<strong>IdentifierNode</strong><br/>Name: <em>Liberals</em>"]
 
-    AS --> CALL["<strong>PrefixExpressionNode</strong><br/>Operator: <code>Summon</code>"]
-    CALL --> FN["<strong>IdentifierNode</strong><br/>Name: <code>TotalLords</code>"]
-    CALL --> A1["<strong>LiteralNode</strong><br/>Type: <code>Integer</code><br/>Value: <code>7</code>"]
-    CALL --> A2["<strong>LiteralNode</strong><br/>Type: <code>Integer</code><br/>Value: <code>6</code>"]
+    AS --> CALL["<strong>PrefixExpressionNode</strong><br/>Operator: <em>Summon</em>"]
+    CALL --> FN["<strong>IdentifierNode</strong><br/>Name: <em>TotalLords</em>"]
+    CALL --> A1["<strong>LiteralNode</strong><br/>Type: <em>Integer</em><br/>Value: <em>7</em>"]
+    CALL --> A2["<strong>LiteralNode</strong><br/>Type: <em>Integer</em><br/>Value: <em>6</em>"]
 
-    PR --> STR["<strong>LiteralNode</strong><br/>Type: <code>String</code><br/>Value: <code>There are {Lords} total lords!</code>"]
+    PR --> STR["<strong>LiteralNode</strong><br/>Type: <em>String</em><br/>Value: <em>There are {Lords} total lords!</em>"]
 ```
 
-* The `PrincipalBlockNode` groups the variable declarations.  The `DeclarationNode` carries its `Name` and `Type` directly, and its `InitialValue` as a genuine child expression, here a `LiteralNode`.
+* The `PrincipalBlockNode` groups the variable declarations.  The `DeclarationNode` carries its `Name` and `TypeAnnotation` directly, and its `InitialValue` as a genuine child expression, here a `LiteralNode`.
 * The `FunctionDefinitionNode` contains the function body as a list of statements: a single `ReturnNode` wrapping a `PrefixExpressionNode` for the `SUM OF` expression.
 * The assignment calls the function using `Operator.Summon`, passing `7` and `6` as `LiteralNode` arguments.
 * Finally, the `PrintNode` prints the interpolated string.

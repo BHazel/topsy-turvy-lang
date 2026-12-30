@@ -42,10 +42,10 @@ The parser then assembles these tokens into the following AST:
 
 ```mermaid
 graph TD
-    A["<strong>AssignmentNode</strong><br/>Target: <code>total</code>"]
-    A --> B["<strong>PrefixExpressionNode</strong><br/>Operator: <code>Sum</code>"]
-    B --> C["<strong>LiteralNode</strong><br/>Type: <code>Integer</code><br/>Value: <code>3</code>"]
-    B --> D["<strong>LiteralNode</strong><br/>Type: <code>Integer</code><br/>Value: <code>4</code>"]
+    A["<strong>AssignmentNode</strong><br/>Target: <em>total</em>"]
+    A --> B["<strong>PrefixExpressionNode</strong><br/>Operator: <em>Sum</em>"]
+    B --> C["<strong>LiteralNode</strong><br/>Type: <em>Integer</em><br/>Value: <em>3</em>"]
+    B --> D["<strong>LiteralNode</strong><br/>Type: <em>Integer</em><br/>Value: <em>4</em>"]
 ```
 
 The `AssignmentNode` captures the `IS APPOINTED` operation: it records the target variable name, `total`, and holds the right-hand side as a child expression.  That expression is a `PrefixExpressionNode` using the `Sum` operator, `SUM OF`, whose two arguments are `LiteralNode` instances each holding their integer values `3` and `4`.

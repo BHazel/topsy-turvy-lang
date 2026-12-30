@@ -30,31 +30,31 @@ The Session is the main entry-point and orchestrator to the REPL performing all 
 
 ```mermaid
 flowchart TD
-    A([Start]) --> B[Initialise\n<code>ReplIO</code>, <code>Interpreter</code>, <code>Environment</code>]
+    A([Start]) --> B[Initialise\n<em>ReplIO</em>, <em>Interpreter</em>, <em>Environment</em>]
     B --> C{Is Interactive?}
-    C -- Yes --> D[Create <code>ReplInputReader</code>]
-    C -- No --> E[Piped <code>STDIN</code> Mode]
+    C -- Yes --> D[Create <em>ReplInputReader</em>]
+    C -- No --> E[Piped <em>STDIN</em> Mode]
     D --> F[Show Welcome Banner\n<em>Aesthetic Mode Only</em>]
     E --> G
     F --> G[/Read Input/]
     G --> H{REPL Command?}
-    H -- "<code>:exit</code> / <code>:quit</code>" --> Z([Exit])
-    H -- "<code>:begone</code> / <code>:clear</code>" --> I[Clear Screen] --> G
-    H -- "<code>:entracte</code> / <code>:help</code>" --> J[Show Help Table] --> G
-    H -- "<code>:madrigal</code> / <code>:patter</code>" --> K[Toggle Input Mode] --> G
+    H -- "<em>:exit</em> / <em>:quit</em>" --> Z([Exit])
+    H -- "<em>:begone</em> / <em>:clear</em>" --> I[Clear Screen] --> G
+    H -- "<em>:entracte</em> / <em>:help</em>" --> J[Show Help Table] --> G
+    H -- "<em>:madrigal</em> / <em>:patter</em>" --> K[Toggle Input Mode] --> G
     H -- Empty Line --> G
     H -- Code --> L{Single-Line\n<em>Patter</em> Mode?}
     L -- Yes --> M{Looks Incomplete?}
     M -- Yes --> N[Show Continuation Prompt,\nRead Next Line,\nAppend to Accumulation] --> M
     M -- No --> P
     L -- No: Multi-Line <em>Madrigal</em> Mode --> P[Add to History]
-    P --> Q[Pre-Process,\nWrap in\n<code>HARK!</code> ... <code>FINALE.</code>,\nTry Parse]
+    P --> Q[Pre-Process,\nWrap in\n<em>HARK!</em> ... <em>FINALE.</em>,\nTry Parse]
     Q --> R{Parse\nSucceeded?}
     R -- No --> S[Show Syntax Errors] --> G
     R -- Yes --> T[Execute with\nSession Environment]
-    T --> U[Flush <code>ReplIO</code> Output]
+    T --> U[Flush <em>ReplIO</em> Output]
     U --> V{Aesthetic\nMode?}
-    V -- No --> W[Print to <code>STDOUT</code>\nErrors to <code>STDERR</code>] --> G
+    V -- No --> W[Print to <em>STDOUT</em>\nErrors to <em>STDERR</em>] --> G
     V -- Yes --> X[Show In / Out / Error\nPanels or ✓] --> G
 ```
 

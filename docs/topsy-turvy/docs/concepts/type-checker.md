@@ -1,5 +1,5 @@
 ---
-sidebar_position: 5
+sidebar_position: 6
 ---
 
 # Type Checker
@@ -21,19 +21,22 @@ The `Success` property returns `true` only when no error severity diagnostic was
 
 ### Semantic Model
 
-The `SemanticModel` stores the inferred type information for the programme so that it can be queried after the check completes.  It exposes three query methods:
+The `SemanticModel` stores the inferred type information for the programme so that it can be queried after the check completes.  It exposes several query methods:
 
 |Method|Description|
 |-|-|
-|`GetExpressionType(Expression)`|Returns the inferred `LiteralType?` for a given AST expression node, or `null` if the type could not be determined.|
-|`GetSymbolType(string)`|Returns the declared `LiteralType?` for a named variable or parameter in the current scope.|
-|`GetFunctionSignature(string)`|Returns the `FunctionSignature` for a named function, or `null` if not found.|
+|`GetExpressionType(Expression)`|Returns the inferred `TopsyTurvyType?` for a given AST expression node, or `null` if the type could not be determined.|
+|`GetSymbolType(string)`|Returns the declared `TopsyTurvyType?` for a named variable or parameter in the current scope.|
+|`GetFunctionSignatures(string)`|Returns every `FunctionSignature` recorded under a name.|
+|`GetFunctionSignature(string)`|Returns the `FunctionSignature` for a name which has exactly one, or `null` otherwise.|
 
 The model uses object identity (reference equality) rather than value equality when keying on expression nodes so that structurally-identical nodes in different positions of the tree are tracked separately.
 
 ### Function Signature
 
-The `FunctionSignature` is a record that captures the type information needed to type-check a function call.  `ReturnType` is `null` for void functions, those declared without `TO FIND`.
+The `FunctionSignature` is a record holding the parameter types and return type needed to type-check a call.  A function declared without `TO FIND` has a `ReturnType` of `VoidType`.
+
+The types the checker works with, and the rules it applies to them, come from the [Type System](./type-system.md).
 
 ## Two-Pass Architecture
 
@@ -53,18 +56,14 @@ Once every Topsy Turvy function signature has been collected, a further step rec
 
 ### Pass 2: Statement and Expression Type Checking
 
-The second pass walks every node in the programme carrying the scope stacks below, plus two tables that record inner types for expressions:
+The second pass walks every node in the programme carrying two stacks:
 
 |Stack|Contents|Lifetime|
 |-|-|-|
-|Scope|Maps of variable and parameter name to the declared `LiteralType`, one frame per block.|Pushed on block entry and popped on block exit.|
-|Array Element Type|Maps of array variable name to element `LiteralType`, mirrors the Scope Stack frame structure.  The literal type for an array is `Array` with no type information, which this stack stores.|Same lifetime as Scope Stack.|
-|Pointer Pointee Type|Maps of pointer variable name to declared pointee `LiteralType`, mirrors the Array Element Type stack in the same way and for the same reason: the literal type for a pointer is `Pointer` with no type information of its own.|Same lifetime as Scope Stack.|
-|Function Return Type|The declared return type `LiteralType?` of the enclosing function or `null` for void.|Pushed on function entry and popped on exit.|
-|Function Return Element Type|The declared array element type `LiteralType?` of the enclosing function, `null` when the function does not return an array.|Pushed on function entry and popped on exit.|
-|Function Return Pointee Type|The declared pointer pointee type `LiteralType?` of the enclosing function, `null` when the function does not return a pointer.|Pushed on function entry and popped on exit.|
+|Scope|Maps of variable and parameter name to `TopsyTurvyType`, one frame per block.|Pushed on block entry and popped on block exit.|
+|Function Return Type|The declared return type of the enclosing function.|Pushed on function entry and popped on exit.|
 
-The scope stacks cover variables and parameters.  An expression that is not a plain variable, such as a `SUMMON` of a function returning an array, a pointer produced by `GALLERY PICTURE TO` or pointer arithmetic, or a ternary of arrays or pointers, has its inner type recorded in one of two tables keyed by node identity, `expressionElementTypes` and `expressionPointeeTypes`.  They exist because the inferred type of an expression is a bare `LiteralType`, which cannot carry an element or pointee type.  An inner type is absent only after an error has already been reported for the expression, in which case the comparison is skipped so one mistake does not produce a second, misleading diagnostic.
+A type carries its element or pointee type within it, so arrays and pointers need no bookkeeping of their own.
 
 Each expression node in the AST is visited to infer its type and the result is recorded in the `SemanticModel`.  Statement nodes are checked against the inferred types of their constituent expressions.  Examples include:
 
@@ -92,18 +91,9 @@ Expression casts (`AS IT WERE` ... `AS A`) are trusted at compile time: the type
 
 #### Overload Resolution
 
-Once the tiered lookup above has found the functions sharing a name, the call is resolved among them in three steps:
+Once the tiered lookup above has found the functions sharing a name, the shared [overload resolver](./type-system.md#overload-resolution) chooses among them.  The checker reports an error if the call is ambiguous or no function accepts the arguments.
 
-1. Candidates whose parameter count differs from the argument count are discarded.
-2. Each remaining candidate is scored by summing a cost for every argument:
-    * An argument of exactly the parameter type costs nothing.
-    * A numeric argument that widens to the parameter type costs the distance between the two along the widening order, so `PEER` to `FATHOM` costs more than `PEER` to `CHANCELLOR`.
-    * An array or pointer argument costs nothing if its element or pointee type is identical to the parameter, and otherwise rejects the candidate, since these types never widen.
-    * Any other argument the parameter cannot accept rejects the candidate.
-    * An argument whose type could not be inferred is skipped, because an error has already been reported for it and a second, misleading overload diagnostic would only add noise.
-3. The lowest score wins.  Two candidates tied on the lowest score make the call ambiguous and no surviving candidate is a no-matching-overload error.
-
-The `Interpreter` repeats this scoring at runtime over the evaluated argument values, since the checker does not hand its chosen overload to the interpreter.  This is why `TopsyTurvyValue` arrays and pointers carry their element and pointee types.
+The `Interpreter` uses the same resolver at runtime over the evaluated arguments, since the checker does not hand its chosen overload to the interpreter.
 
 ## Integration with the Pipeline
 
