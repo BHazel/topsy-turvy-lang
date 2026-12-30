@@ -157,6 +157,7 @@ dotnet build operetta/BWHazel.TopsyTurvy.slnx --no-incremental
   Topsy Turvy AST node type/operator is matched) routing to a new
   `Transform*` private method, following the pattern of
   `TransformArithmetic`/`TransformBitwise`.
+* Topsy Turvy types arrive as `TypeAnnotation` nodes: read them with `TypeResolver` and map the resulting `TopsyTurvyType`.  UtopIR still has its own types (`UtopIRTermType`) and its own copy of the widening order, which are temporary: see *UtopIR follow-up to the type system refactor* in `DEVELOPMENT.md` §4 before extending either.
 * If operands can be mixed-type, widen via the existing `Widen`/
   `CastOperandIfNeeded` helpers before constructing the instruction — do not
   duplicate the widening logic.

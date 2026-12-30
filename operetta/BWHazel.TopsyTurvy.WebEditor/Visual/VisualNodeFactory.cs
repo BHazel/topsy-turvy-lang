@@ -266,7 +266,7 @@ public static class VisualNodeFactory
         double headerY = position.Y + NodeLayoutContext.RowSpacing;
 
         TopsyTurvyVisualNodeModel caseHeaderNode = MakeNode("SwitchCaseBranch", "WHEN ACTING AS", "case 1", VisualNodeKind.Conditional, new Point(position.X - switchSpacing / 2, headerY), ref nodeCounter);
-        caseHeaderNode.NodeLiteralType = LiteralType.Integer;
+        caseHeaderNode.NodeType = VisualTypes.Scalar(LiteralType.Integer);
         caseHeaderNode.LiteralValue = "1";
         TopsyTurvyVisualPortModel caseHeaderInPort = MakePort(caseHeaderNode, "In", VisualPortRole.FlowIn);
         caseHeaderNode.AddPort(caseHeaderInPort);
@@ -438,7 +438,7 @@ public static class VisualNodeFactory
         TopsyTurvyVisualNodeModel visualNode = MakeNode(statementType, title, subtitle, kind, position, ref nodeCounter);
         if (defaultLiteralType is not null)
         {
-            visualNode.NodeLiteralType = defaultLiteralType;
+            visualNode.NodeType = VisualTypes.Scalar(defaultLiteralType.Value);
         }
 
         if (dataInLabels is not null)

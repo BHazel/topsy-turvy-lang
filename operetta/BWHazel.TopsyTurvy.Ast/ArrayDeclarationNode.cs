@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BWHazel.TopsyTurvy.Ast.Types;
 
 namespace BWHazel.TopsyTurvy.Ast;
 
@@ -9,7 +10,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// This corresponds to the <c>PRAY WELCOME ... AS A [CONSERVATIVE|LIBERAL] LITTLE LIST OF [size] type [BEING ... IF YOU PLEASE.]</c>
 /// array declaration statement in Topsy Turvy.  Every array declaration consists of the <see cref="Name"/> of the variable being
-/// declared, the declared <see cref="ElementType"/> of the array elements, an optional <see cref="SizeExpression"/> for
+/// declared, the declared <see cref="TypeAnnotation"/> of the array, which holds the element type, an optional <see cref="SizeExpression"/> for
 /// pre-allocation, an optional <see cref="IsConstant"/> flag set by the <c>CONSERVATIVE</c> or <c>LIBERAL</c> mutability modifier
 /// and an optional list of initial values in <see cref="InitialValues"/>.
 /// </para>
@@ -26,7 +27,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// would be represented in the AST as an <see cref="ArrayDeclarationNode"/> with:
 /// * The <see cref="Name"/> property set to <c>miscreants</c>.
-/// * The <see cref="ElementType"/> property set to <see cref="LiteralType"/><c>.String</c>.
+/// * The <see cref="TypeAnnotation"/> property set to <see cref="ArrayTypeAnnotation"/> with an element of kind <see cref="LiteralType"/><c>.String</c>.
 /// * The <see cref="IsConstant"/> property set to <c>false</c>.
 /// * The <see cref="InitialValues"/> property containing three <see cref="LiteralNode"/>s for each string value.
 /// </para>
@@ -37,8 +38,16 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// new ArrayDeclarationNode()
 /// {
 ///     Name = "miscreants",
-///     ElementType = LiteralType.String,
-///     Size = null,
+///     TypeAnnotation = new()
+///     {
+///         Element = new ScalarTypeAnnotation()
+///         {
+///             Kind = LiteralType.String,
+///             Span = new() { /* ... */ }
+///         },
+///         Span = new() { /* ... */ }
+///     },
+///     SizeExpression = null,
 ///     IsConstant = false,
 ///     InitialValues =
 ///     [
@@ -63,7 +72,15 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// new ArrayDeclarationNode()
 /// {
 ///     Name = "miscreants",
-///     ElementType = LiteralType.String,
+///     TypeAnnotation = new()
+///     {
+///         Element = new ScalarTypeAnnotation()
+///         {
+///             Kind = LiteralType.String,
+///             Span = new() { /* ... */ }
+///         },
+///         Span = new() { /* ... */ }
+///     },
 ///     SizeExpression = new LiteralNode() { Type = LiteralType.Integer, Value = 3, Span = new() { /* ... */ } },
 ///     IsConstant = false,
 ///     InitialValues = [],
@@ -91,9 +108,9 @@ public class ArrayDeclarationNode : Statement
     public required SourceSpan NameSpan { get; init; }
 
     /// <summary>
-    /// Gets or initialises the element type of the array.
+    /// Gets or initialises the type of the array.
     /// </summary>
-    public required LiteralType ElementType { get; init; }
+    public required ArrayTypeAnnotation TypeAnnotation { get; init; }
 
     /// <summary>
     /// Gets or initialises the optional pre-allocation size expression of the array.

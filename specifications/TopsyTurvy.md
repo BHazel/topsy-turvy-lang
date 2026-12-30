@@ -31,7 +31,7 @@ FINALE.
 ```
 
 - **`HARK!`** — Opens the program. The string literal that follows is the program title (a comment, not evaluated). The `or,` subtitle line is optional and also a comment.
-- **`AND SO I FIND <value>`** — Optional. Sets the OS exit code returned to the shell when the programme terminates. The expression must evaluate to a `PEER` (integer) value. If omitted, the exit code is `0`. This statement may appear anywhere in the programme body before `FINALE.`; execution unwinds immediately when it is reached.
+- **`AND SO I FIND <value>`** — Optional. Sets the OS exit code returned to the shell when the programme terminates. The expression must evaluate to a `PEER` (integer) value, or a narrower integer type which widens to it; any other type is a compile-time type error. If omitted, the exit code is `0`. This statement may appear anywhere in the programme body before `FINALE.`; execution unwinds immediately when it is reached.
 - **`FINALE.`** — Closes the program and exits. The full stop is mandatory.
 - Everything between `HARK!` and `FINALE.` is executed in order.
 - Indentation is optional and has no semantic meaning. Indentation in examples follows libretto convention.
@@ -175,7 +175,17 @@ The escape sequences inside a character literal use the same Victorian flourish 
 
 Topsy Turvy is a **statically typed** language: type annotations are **enforced** constraints, not documentation.
 
-**The declared type is a binding contract.** Assigning a value of the wrong type to a declared variable is a compile-time type error.
+**The declared type is a binding contract.** Assigning a value of the wrong type to a declared variable is a compile-time type error. A value of a narrower numeric type is widened to the declared type, and keeps that type from then on.
+
+**A number written in code takes the type of the place it goes into**, provided it fits. This applies to declarations, assignments, array elements, writes through pointers, function arguments and return values. A number which does not fit is a compile-time type error, including a negative number into any `STANDING` type, as is a decimal number into an integer type.
+
+```topsy
+PRAY WELCOME Small AS A SAUSAGE-ROLL BEING 1       ASIDE: 1 is a SAUSAGE-ROLL
+PRAY WELCOME Length AS A FOOT BEING 1.5            ASIDE: 1.5 is a FOOT
+PRAY WELCOME TooBig AS A SAUSAGE-ROLL BEING 300    ASIDE: TYPE ERROR — 300 is out of range for SAUSAGE-ROLL
+```
+
+This applies to a number on its own, not to an expression made only of numbers: `SUM OF 1 AND 2` is a `PEER` and needs `AS IT WERE` to be given to a `SAUSAGE-ROLL`.
 
 ```topsy
 PRAY WELCOME Ko-Ko AS A PEER BEING 42
@@ -317,6 +327,8 @@ ASIDE: computes (a + b) * (c - d)
 ```
 
 If either operand is a `FATHOM`, the result is a `FATHOM`. If both are `PEER`, the result is a `PEER`. Integer division truncates.
+
+A number written beside a value of another numeric type takes that type if it fits, and otherwise keeps its own. Where `Small` is a `SAUSAGE-ROLL`, `SUM OF Small AND 1` is a `SAUSAGE-ROLL` and `SUM OF Small AND 1000` is a `PEER`. The same applies to the operands of the other arithmetic, comparison and bitwise operators, `LARGER OF`, `SMALLER OF` and the two values of a ternary expression.
 
 ---
 
@@ -596,12 +608,12 @@ MY DUTY IS DISCHARGED.
 ### Guard with Break
 
 ```topsy
-BY A LEGAL FICTION ASCENDING i UNTIL 10
-  YEOMAN UNLIKE REMAINDER OF i AND 2 AND 0
+BY A LEGAL FICTION ASCENDING index UNTIL ALIKE index AND 10
+  YEOMAN UNLIKE REMAINDER OF index AND 2 AND 0
     OTHERWISE,
       THAT WILL DO.
   UNDER ORDERS.
-  BEHOLD i
+  BEHOLD index
 THE TERM EXPIRES.
 ```
 
@@ -628,25 +640,25 @@ THE TERM EXPIRES.
 ### Ascending (Counted Up) Loop
 
 ```topsy
-BY A LEGAL FICTION KNOWN AS counter ASCENDING i UNTIL ALIKE i AND 10
-  BEHOLD i
+BY A LEGAL FICTION KNOWN AS counter ASCENDING index UNTIL ALIKE index AND 10
+  BEHOLD index
 THE TERM EXPIRES.
 ```
 
 - `ASCENDING <var>` — increments `<var>` by 1 at the end of each iteration; `<var>` retains whatever value it already holds on entry to the loop — it is the program's responsibility to initialise it beforehand
-- `BY <expression>` — optional; overrides the default step of `1` with the value of `<expression>`, evaluated once per iteration. `<expression>` may be any `PEER` expression, including `0` or a negative value; no runtime validation is performed
+- `BY <expression>` — optional; overrides the default step of `1` with the value of `<expression>`, evaluated once per iteration. `<expression>` may be any integer expression, including `0` or a negative value; no runtime validation is performed
 - `UNTIL <expression>` — exits when the expression is `VERITY` (checked before each iteration); `<expression>` must be of type `DECREE`. From *The Pirates of Penzance* — Frederic's indenture binds him *"until"* his twenty-first birthday.
 
 ### Descending (Counted Down) Loop
 
 ```topsy
-BY A LEGAL FICTION KNOWN AS countdown DESCENDING i UNTIL ALIKE i AND 0
-  BEHOLD i
+BY A LEGAL FICTION KNOWN AS countdown DESCENDING index UNTIL ALIKE index AND 0
+  BEHOLD index
 THE TERM EXPIRES.
 ```
 
 - `DESCENDING <var>` — decrements `<var>` by 1 at the end of each iteration; `<var>` retains whatever value it already holds on entry to the loop
-- `BY <expression>` — optional; overrides the default step of `1` with the value of `<expression>`, evaluated once per iteration. `<expression>` may be any `PEER` expression, including `0` or a negative value; no runtime validation is performed
+- `BY <expression>` — optional; overrides the default step of `1` with the value of `<expression>`, evaluated once per iteration. `<expression>` may be any integer expression, including `0` or a negative value; no runtime validation is performed
 
 ### While Loop
 
@@ -783,6 +795,7 @@ PRAY WELCOME second AS A YARN BEING SUMMON describe WITH "Ko-Ko" IF YOU PLEASE.
 ```
 
 - Overloading is resolved by parameter types only; the return type plays no part, and two overloads may not differ by return type alone.
+- A number written as an argument may also be narrowed to a parameter type which it fits (§3.4). The overload which narrows the fewest numbers is chosen first, then the one needing the least widening.
 - A call whose argument types, after widening, match more than one overload equally well is an **ambiguous call**, a type error.
 - Two declarations sharing both a name and an identical parameter type list are a **duplicate declaration**, a type error, whether both are declared in Topsy Turvy source, both are external, or one of each.
 - A Topsy Turvy function still shadows a same-named external function of the same parameter types, exactly as an unoverloaded function does (§15).
@@ -946,7 +959,7 @@ BEHOLD VICTIM 1 ON miscreants         ASIDE: prints Pooh-Bah
 PRAY WELCOME first AS A YARN BEING VICTIM 1 ON miscreants
 ```
 
-`VICTIM <index> ON <array-or-yarn>` is an **expression** that evaluates to the element at position `<index>`. `<index>` is 1-based — `VICTIM 1` is the first element. `<index>` may be any expression that evaluates to a `PEER`. When applied to a `YARN` variable, it evaluates to the `STITCH` (character) at that position. Accessing an out-of-range index is a runtime error.
+`VICTIM <index> ON <array-or-yarn>` is an **expression** that evaluates to the element at position `<index>`. `<index>` is 1-based — `VICTIM 1` is the first element. `<index>` may be any expression that evaluates to an integer type. When applied to a `YARN` variable, it evaluates to the `STITCH` (character) at that position. Accessing an out-of-range index is a runtime error.
 
 *`VICTIM` — Ko-Ko's little list consists of intended victims; every item retrieved from the list is, necessarily, a victim.*
 
@@ -1402,13 +1415,13 @@ IT IS MY DUTY TO PERFORM is_prime UNDER THE TERMS OF n AS A PEER TO FIND DECREE
     QUITE SO.
       AND SO I FIND NAY
   SO MUCH FOR THAT.
-  PRAY WELCOME i AS A PEER BEING 2
-  BY A LEGAL FICTION KNOWN AS trial WHILST LOWER DEGREE PRODUCT OF i AND i AND SUM OF n AND 1
-    SHOULD IT TRANSPIRE THAT ALIKE REMAINDER OF n AND i AND 0
+  PRAY WELCOME divisor AS A PEER BEING 2
+  BY A LEGAL FICTION KNOWN AS trial WHILST LOWER DEGREE PRODUCT OF divisor AND divisor AND SUM OF n AND 1
+    SHOULD IT TRANSPIRE THAT ALIKE REMAINDER OF n AND divisor AND 0
       QUITE SO.
         AND SO I FIND NAY
     SO MUCH FOR THAT.
-    i IS APPOINTED SUM OF i AND 1
+    divisor IS APPOINTED SUM OF divisor AND 1
   THE TERM EXPIRES.
   AND SO I FIND VERITY
 MY DUTY IS DISCHARGED.

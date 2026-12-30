@@ -4,6 +4,7 @@ using System.Linq;
 using BWHazel.TopsyTurvy.Analysis;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Parser;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Analysis;
 
@@ -651,8 +652,8 @@ public class SymbolTableTests
     {
         SymbolTable table = this.BuildTable("HARK! \"Test\"\nFINALE.\n");
 
-        bool firstAdded = table.AddExternalFunction("Describe", [("value", LiteralType.Integer, null)], LiteralType.String, null, new());
-        bool secondAdded = table.AddExternalFunction("Describe", [("value", LiteralType.String, null)], LiteralType.String, null, new());
+        bool firstAdded = table.AddExternalFunction("Describe", [new SymbolParameter("value", new ScalarType(LiteralType.Integer))], new ScalarType(LiteralType.String), new());
+        bool secondAdded = table.AddExternalFunction("Describe", [new SymbolParameter("value", new ScalarType(LiteralType.String))], new ScalarType(LiteralType.String), new());
 
         firstAdded.ShouldBeTrue();
         secondAdded.ShouldBeTrue();
@@ -678,7 +679,7 @@ public class SymbolTableTests
 
         SymbolTable table = this.BuildTable(source);
 
-        bool added = table.AddExternalFunction("Describe", [("value", LiteralType.String, null)], LiteralType.String, null, new());
+        bool added = table.AddExternalFunction("Describe", [new SymbolParameter("value", new ScalarType(LiteralType.String))], new ScalarType(LiteralType.String), new());
 
         added.ShouldBeFalse();
         table.TryGetSymbol("Describe", out SymbolInfo? info);
@@ -695,10 +696,10 @@ public class SymbolTableTests
     {
         SymbolTable table = this.BuildTable("HARK! \"Test\"\nFINALE.\n");
 
-        table.AddExternalFunction("SumArray", [("nums", LiteralType.Array, LiteralType.String)], LiteralType.Array, LiteralType.Integer, new());
+        table.AddExternalFunction("SumArray", [new SymbolParameter("nums", new ArrayType(new ScalarType(LiteralType.String)))], new ArrayType(new ScalarType(LiteralType.Integer)), new());
 
         table.TryGetSymbol("SumArray", out SymbolInfo? info);
-        info!.TypedParameters![0].ArrayElementType.ShouldBe(LiteralType.String);
+        info!.TypedParameters![0].Type.ShouldBe(new ArrayType(new ScalarType(LiteralType.String)));
     }
 
     /// <summary>
@@ -711,10 +712,10 @@ public class SymbolTableTests
     {
         SymbolTable table = this.BuildTable("HARK! \"Test\"\nFINALE.\n");
 
-        table.AddExternalFunction("SumArray", [("nums", LiteralType.Array, LiteralType.String)], LiteralType.Array, LiteralType.Integer, new());
+        table.AddExternalFunction("SumArray", [new SymbolParameter("nums", new ArrayType(new ScalarType(LiteralType.String)))], new ArrayType(new ScalarType(LiteralType.Integer)), new());
 
         table.TryGetSymbol("SumArray", out SymbolInfo? info);
-        info!.DeclaredArrayElementType.ShouldBe(LiteralType.Integer);
+        info!.DeclaredType.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
@@ -738,7 +739,7 @@ public class SymbolTableTests
         SymbolTable table = this.BuildTable(source);
 
         table.TryGetSymbol("makeArray", out SymbolInfo? info);
-        info!.DeclaredArrayElementType.ShouldBe(LiteralType.Integer);
+        info!.DeclaredType.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>

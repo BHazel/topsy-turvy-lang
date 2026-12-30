@@ -189,23 +189,13 @@ public static class HoverMarkdownBuilder
     {
         string parameterList = symbolInfo.TypedParameters is { Count: > 0 }
             ? string.Join(", ", symbolInfo.TypedParameters.Select(static parameter =>
-                $"{parameter.Name} AS A {LiteralTypeToKeyword(parameter.Type, parameter.ArrayElementType, parameter.PointeeType)}"))
+                $"{parameter.Name} AS A {parameter.Type.DisplayName}"))
             : string.Empty;
 
-        string returnPart = symbolInfo.DeclaredType.HasValue
-            ? $" TO FIND {LiteralTypeToKeyword(symbolInfo.DeclaredType.Value, symbolInfo.DeclaredArrayElementType, symbolInfo.DeclaredPointeeType)}"
+        string returnPart = symbolInfo.DeclaredType is not null
+            ? $" TO FIND {symbolInfo.DeclaredType.DisplayName}"
             : string.Empty;
 
         return $"**(function)** `{symbolInfo.Name}`({parameterList}){returnPart}";
     }
-
-    /// <summary>
-    /// Gets the display name for a <see cref="LiteralType"/> as a keyword string.
-    /// </summary>
-    /// <param name="type">The literal type.</param>
-    /// <param name="elementType">The array element type, when <paramref name="type"/> is <see cref="LiteralType.Array"/>.</param>
-    /// <param name="pointeeType">The pointee type, when <paramref name="type"/> is <see cref="LiteralType.Pointer"/>.</param>
-    /// <returns>The keyword string for the literal type.</returns>
-    private static string LiteralTypeToKeyword(LiteralType type, LiteralType? elementType = null, LiteralType? pointeeType = null) =>
-        LiteralTypeNames.ToDisplayName(type, elementType, pointeeType);
 }

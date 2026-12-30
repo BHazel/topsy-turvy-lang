@@ -1,3 +1,5 @@
+using BWHazel.TopsyTurvy.Ast.Types;
+
 namespace BWHazel.TopsyTurvy.Ast;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <remarks>
 /// <para>
 /// This corresponds to the <c>PRAY WELCOME</c> ... <c>BEING</c> variable declaration statement in Topsy Turvy.  Every declaration consists
-/// of the <see cref="Name"/> of the variable being declared, the <see cref="Type"/> of the variable, an optional <see cref="IsConstant"/>
+/// of the <see cref="Name"/> of the variable being declared, the <see cref="TypeAnnotation"/> of the variable, an optional <see cref="IsConstant"/>
 /// flag set by the <c>CONSERVATIVE</c> or <c>LIBERAL</c> mutability modifier and an optional initial value represented by an
 /// <see cref="Expression"/>. The type of the initial value determines the type of the <see cref="Expression"/>, which can be any
 /// <see cref="Node"/>.  If no initial value is provided, the <see cref="InitialValue"/> property will be <c>null</c>.
@@ -21,7 +23,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// would be represented in the AST as a <see cref="DeclarationNode"/> with:
 /// * The <see cref="Name"/> property set to <c>LovesickMaidens</c>.
-/// * The <see cref="Type"/> property set to <see cref="LiteralType"/><c>.Integer</c>.
+/// * The <see cref="TypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c>.
 /// * The <see cref="InitialValue"/> property set to a <see cref="LiteralNode"/>, as <c>20</c> is a literal value, with:
 ///     * The <see cref="LiteralNode.Type"/> property set to <see cref="LiteralType"/><c>.Integer</c>.
 ///     * The <see cref="LiteralNode.Value"/> property set to <c>20</c>.
@@ -33,7 +35,11 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// new DeclarationNode()
 /// {
 ///     Name = "LovesickMaidens",
-///     Type = LiteralType.Integer,
+///     TypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Integer,
+///         Span = new() { /* ... */ }
+///     },
 ///     InitialValue = new LiteralNode()
 ///     {
 ///         Type = LiteralType.Integer,
@@ -52,7 +58,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// would be represented in the AST as a <see cref="DeclarationNode"/> with:
 /// * The <see cref="Name"/> property set to <c>LovesickMaidens</c> as before.
-/// * The <see cref="Type"/> property set to <see cref="LiteralType"/><c>.Integer</c> as before.
+/// * The <see cref="TypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c> as before.
 /// * The <see cref="InitialValue"/> property set to a <see cref="PrefixExpressionNode"/>, as a function call uses the <see cref="Operator"/><c>.Summon</c> operator, with:
 ///     * The <see cref="PrefixExpressionNode.Operator"/> property set to <see cref="Operator"/><c>.Summon</c>.
 ///     * The <see cref="PrefixExpressionNode.Arguments"/> property set to a list containing a single <see cref="IdentifierNode"/> with the name of the function being called.
@@ -64,7 +70,11 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// new DeclarationNode()
 /// {
 ///     Name = "LovesickMaidens",
-///     Type = LiteralType.Integer,
+///     TypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Integer,
+///         Span = new() { /* ... */ }
+///     },
 ///     InitialValue = new PrefixExpressionNode()
 ///     {
 ///         Operator = Operator.Summon,
@@ -103,7 +113,7 @@ public class DeclarationNode : Statement
     /// <summary>
     /// Gets or initialises the type of the variable.
     /// </summary>
-    public required LiteralType Type { get; init; }
+    public required TypeAnnotation TypeAnnotation { get; init; }
 
     /// <summary>
     /// Gets or initialises a value indicating whether this declaration is a constant.

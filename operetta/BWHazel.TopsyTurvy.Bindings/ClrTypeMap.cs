@@ -1,19 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Bindings;
 
 /// <summary>
-/// Maps between CLR types and Topsy Turvy <see cref="LiteralType"/> values.
+/// Maps between CLR types and Topsy Turvy types.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A bound method parameters and return type are CLR types, but everything downstream, the type checker, the
-/// interpreter, and hover text, needs a Topsy Turvy <see cref="LiteralType"/> instead.  This map is the one place
-/// that conversion happens, so an unmapped type is caught once, when a binding is scanned, rather than failing
-/// confusingly somewhere later.
+/// The parameters and return type of a bound method are CLR types, while the toolchain works with a
+/// <see cref="TopsyTurvyType"/>.  This map converts between them: a scalar CLR type becomes a <see cref="ScalarType"/>,
+/// and a one-dimensional array of one becomes an <see cref="ArrayType"/>.  Any other type is unmapped.
 /// </para>
 /// </remarks>
 public static class ClrTypeMap
@@ -57,21 +58,33 @@ public static class ClrTypeMap
         LiteralToClr.TryGetValue(literalType, out clrType);
 
     /// <summary>
-    /// Attempts to map a CLR array type to the Topsy Turvy <see cref="LiteralType"/> of its element.
+    /// Attempts to map a CLR type, which may be an array, to its Topsy Turvy type.
     /// </summary>
     /// <param name="clrType">The CLR type to map.</param>
-    /// <param name="elementType">The mapped element <see cref="LiteralType"/> when this method returns <c>true</c>.</param>
-    /// <returns><c>true</c> if <paramref name="clrType"/> is a one-dimensional array whose element type is itself mapped, otherwise <c>false</c>.</returns>
+    /// <param name="type">The mapped type when this method returns <c>true</c>, otherwise <c>null</c>.</param>
+    /// <returns><c>true</c> if <paramref name="clrType"/> is a mapped scalar or a one-dimensional array of one, otherwise <c>false</c>.</returns>
     /// <remarks>
-    /// An array of arrays is not supported: <paramref name="clrType"/>.GetElementType() is mapped through the same
-    /// scalar table <see cref="TryGetLiteralType"/> uses, so a nested array element type returns <c>false</c> here
-    /// the same way any other unmapped type would.
+    /// An array of arrays is not supported: the element type is mapped through the same scalar table
+    /// <see cref="TryGetLiteralType"/> uses, so a nested array element type returns <c>false</c> in the same way as
+    /// any other unmapped type.
     /// </remarks>
-    public static bool TryGetArrayElementLiteralType(Type clrType, out LiteralType elementType)
+    public static bool TryGetTopsyTurvyType(Type clrType, [NotNullWhen(true)] out TopsyTurvyType? type)
     {
-        elementType = default;
-        return clrType.IsArray
+        if (TryGetLiteralType(clrType, out LiteralType scalarKind))
+        {
+            type = new ScalarType(scalarKind);
+            return true;
+        }
+
+        if (clrType.IsSZArray
             && clrType.GetElementType() is Type elementClrType
-            && TryGetLiteralType(elementClrType, out elementType);
+            && TryGetLiteralType(elementClrType, out LiteralType elementKind))
+        {
+            type = new ArrayType(new ScalarType(elementKind));
+            return true;
+        }
+
+        type = null;
+        return false;
     }
 }

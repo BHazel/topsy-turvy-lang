@@ -208,7 +208,7 @@ public sealed class BindingCatalogue
         {
             BoundParameter firstParameter = first.Parameters[i];
             BoundParameter secondParameter = second.Parameters[i];
-            if (firstParameter.Type != secondParameter.Type || firstParameter.ArrayElementType != secondParameter.ArrayElementType)
+            if (firstParameter.Type != secondParameter.Type)
             {
                 return false;
             }

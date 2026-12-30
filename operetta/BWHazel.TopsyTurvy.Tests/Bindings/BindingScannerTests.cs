@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Bindings;
 
@@ -56,7 +57,7 @@ public class BindingScannerTests
         BoundFunctionDescriptor descriptor = descriptors.Single(descriptor => descriptor.Method.Name == nameof(TestValidBindingClass.VoidFunction));
         descriptor.Parameters.ShouldHaveSingleItem();
         descriptor.Parameters[0].Name.ShouldBe("Text");
-        descriptor.Parameters[0].Type.ShouldBe(LiteralType.String);
+        descriptor.Parameters[0].Type.ShouldBe(new ScalarType(LiteralType.String));
     }
 
     /// <summary>
@@ -93,7 +94,7 @@ public class BindingScannerTests
         IReadOnlyList<BoundFunctionDescriptor> descriptors = BindingScanner.Scan(typeof(TestValidBindingClass));
 
         BoundFunctionDescriptor descriptor = descriptors.Single(descriptor => descriptor.Method.Name == nameof(TestValidBindingClass.ValueFunction));
-        descriptor.ReturnType.ShouldBe(LiteralType.Integer);
+        descriptor.ReturnType.ShouldBe(new ScalarType(LiteralType.Integer));
     }
 
     /// <summary>
@@ -202,7 +203,7 @@ public class BindingScannerTests
     }
 
     /// <summary>
-    /// Tests that <see cref="BindingScanner.Scan"/> maps an array-typed parameter to <see cref="LiteralType.Array"/>
+    /// Tests that <see cref="BindingScanner.Scan"/> maps an array-typed parameter to <see cref="ArrayType"/>
     /// with the correct element type.
     /// </summary>
     [Fact]
@@ -212,12 +213,11 @@ public class BindingScannerTests
 
         BoundFunctionDescriptor descriptor = descriptors.Single(descriptor => descriptor.Method.Name == nameof(TestArrayBindingClass.Count));
         descriptor.Parameters.ShouldHaveSingleItem();
-        descriptor.Parameters[0].Type.ShouldBe(LiteralType.Array);
-        descriptor.Parameters[0].ArrayElementType.ShouldBe(LiteralType.Integer);
+        descriptor.Parameters[0].Type.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
-    /// Tests that <see cref="BindingScanner.Scan"/> maps an array-typed return value to <see cref="LiteralType.Array"/>
+    /// Tests that <see cref="BindingScanner.Scan"/> maps an array-typed return value to <see cref="ArrayType"/>
     /// with the correct element type.
     /// </summary>
     [Fact]
@@ -226,20 +226,18 @@ public class BindingScannerTests
         IReadOnlyList<BoundFunctionDescriptor> descriptors = BindingScanner.Scan(typeof(TestArrayBindingClass));
 
         BoundFunctionDescriptor descriptor = descriptors.Single(descriptor => descriptor.Method.Name == nameof(TestArrayBindingClass.Range));
-        descriptor.ReturnType.ShouldBe(LiteralType.Array);
-        descriptor.ReturnElementType.ShouldBe(LiteralType.Integer);
+        descriptor.ReturnType.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
-    /// Tests that <see cref="BindingScanner.Scan"/> leaves <see cref="BoundParameter.ArrayElementType"/> and
-    /// <see cref="BoundFunctionDescriptor.ReturnElementType"/> <c>null</c> for a non-array parameter and return type.
+    /// Tests that <see cref="BindingScanner.Scan"/> maps to a scalar type for a non-array parameter and return type.
     /// </summary>
     [Fact]
-    public void Scan_WithNonArrayParameterAndReturnType_LeavesElementTypeNull()
+    public void Scan_WithNonArrayParameterAndReturnType_MapsToScalarTypes()
     {
         IReadOnlyList<BoundFunctionDescriptor> descriptors = BindingScanner.Scan(typeof(TestValidBindingClass));
 
         BoundFunctionDescriptor descriptor = descriptors.Single(descriptor => descriptor.Method.Name == nameof(TestValidBindingClass.ValueFunction));
-        descriptor.ReturnElementType.ShouldBeNull();
+        descriptor.ReturnType.ShouldBeOfType<ScalarType>();
     }
 }

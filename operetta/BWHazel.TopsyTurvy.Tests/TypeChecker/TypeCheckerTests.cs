@@ -2,6 +2,7 @@ using System;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Parser;
 using BWHazel.TopsyTurvy.TypeChecker;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.TypeChecker;
 
@@ -715,7 +716,7 @@ public class TypeCheckerTests
         FunctionSignature? signature = result.Model.GetFunctionSignature("add");
         signature.ShouldNotBeNull();
         signature!.ParameterTypes.Count.ShouldBe(2);
-        signature.ReturnType.ShouldBe(LiteralType.Integer);
+        signature.ReturnType.ShouldBe(new ScalarType(LiteralType.Integer));
     }
 
     /// <summary>
@@ -1379,6 +1380,309 @@ public class TypeCheckerTests
             """);
 
         result.Success.ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method accepts a numeric literal which fits the declared type.
+    /// </summary>
+    /// <param name="type">The declared type.</param>
+    /// <param name="literal">The numeric literal.</param>
+    [Theory]
+    [InlineData("SAUSAGE-ROLL", "1")]
+    [InlineData("STANDING SAUSAGE-ROLL", "255")]
+    [InlineData("PIRATE", "-128")]
+    [InlineData("STANDING PEER", "4294967295")]
+    [InlineData("FOOT", "1.5")]
+    [InlineData("FATHOM", "1")]
+    public void Check_DeclarationWithLiteralWhichFits_Succeeds(string type, string literal)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME x AS A {type} BEING {literal}
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports a numeric literal which the declared type cannot hold.
+    /// </summary>
+    /// <param name="type">The declared type.</param>
+    /// <param name="literal">The numeric literal.</param>
+    /// <param name="message">The expected diagnostic message.</param>
+    [Theory]
+    [InlineData("SAUSAGE-ROLL", "300", "300 is out of range for SAUSAGE-ROLL.")]
+    [InlineData("STANDING PEER", "-1", "-1 is out of range for STANDING PEER.")]
+    [InlineData("PEER", "1.5", "Cannot assign FATHOM to variable 'x' declared as PEER.")]
+    public void Check_DeclarationWithLiteralWhichDoesNotFit_ReportsError(string type, string literal, string message)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME x AS A {type} BEING {literal}
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe(message);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method accepts a fitting literal wherever a value of a known type is expected.
+    /// </summary>
+    /// <param name="statement">The statement under test.</param>
+    [Theory]
+    [InlineData("small IS APPOINTED 3")]
+    [InlineData("VICTIM 1 ON list IS APPOINTED 3")]
+    [InlineData("VIEW FROM picture IS APPOINTED 3")]
+    [InlineData("SUMMON take WITH 3 IF YOU PLEASE.")]
+    [InlineData("small IS APPOINTED SUM OF small AND 1")]
+    public void Check_LiteralWhichFitsTypedTarget_Succeeds(string statement)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            PRAY WELCOME unsigned AS A STANDING PEER BEING 1
+            PRAY WELCOME list AS A LITTLE LIST OF SAUSAGE-ROLL BEING 1 AND 2 IF YOU PLEASE.
+            PRAY WELCOME picture AS A GALLERY PICTURE OF SAUSAGE-ROLL BEING GALLERY PICTURE TO small
+            IT IS MY DUTY TO PERFORM take UNDER THE TERMS OF value AS A SAUSAGE-ROLL TO FIND SAUSAGE-ROLL
+              AND SO I FIND 2
+            MY DUTY IS DISCHARGED.
+            {statement}
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an out of range literal wherever a value of a known type is expected.
+    /// </summary>
+    /// <param name="statement">The statement under test.</param>
+    [Theory]
+    [InlineData("small IS APPOINTED 40000")]
+    [InlineData("VICTIM 1 ON list IS APPOINTED 40000")]
+    [InlineData("VIEW FROM picture IS APPOINTED 40000")]
+    [InlineData("SUMMON take WITH 40000 IF YOU PLEASE.")]
+    public void Check_LiteralOutOfRangeForTypedTarget_ReportsError(string statement)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            PRAY WELCOME unsigned AS A STANDING PEER BEING 1
+            PRAY WELCOME list AS A LITTLE LIST OF SAUSAGE-ROLL BEING 1 AND 2 IF YOU PLEASE.
+            PRAY WELCOME picture AS A GALLERY PICTURE OF SAUSAGE-ROLL BEING GALLERY PICTURE TO small
+            IT IS MY DUTY TO PERFORM take UNDER THE TERMS OF value AS A SAUSAGE-ROLL TO FIND SAUSAGE-ROLL
+              AND SO I FIND 2
+            MY DUTY IS DISCHARGED.
+            {statement}
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe("40000 is out of range for SAUSAGE-ROLL.");
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports a returned literal which the return type cannot hold.
+    /// </summary>
+    [Fact]
+    public void Check_ReturnOfLiteralOutOfRange_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            PRAY WELCOME unsigned AS A STANDING PEER BEING 1
+            PRAY WELCOME list AS A LITTLE LIST OF SAUSAGE-ROLL BEING 1 AND 2 IF YOU PLEASE.
+            PRAY WELCOME picture AS A GALLERY PICTURE OF SAUSAGE-ROLL BEING GALLERY PICTURE TO small
+            IT IS MY DUTY TO PERFORM take UNDER THE TERMS OF value AS A SAUSAGE-ROLL TO FIND SAUSAGE-ROLL
+              AND SO I FIND 40000
+            MY DUTY IS DISCHARGED.
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe("40000 is out of range for SAUSAGE-ROLL.");
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method keeps the type of a literal which does not fit the other operand.
+    /// </summary>
+    [Fact]
+    public void Check_LiteralTooLargeForOtherOperand_WidensResult()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            PRAY WELCOME unsigned AS A STANDING PEER BEING 1
+            PRAY WELCOME list AS A LITTLE LIST OF SAUSAGE-ROLL BEING 1 AND 2 IF YOU PLEASE.
+            PRAY WELCOME picture AS A GALLERY PICTURE OF SAUSAGE-ROLL BEING GALLERY PICTURE TO small
+            IT IS MY DUTY TO PERFORM take UNDER THE TERMS OF value AS A SAUSAGE-ROLL TO FIND SAUSAGE-ROLL
+              AND SO I FIND 2
+            MY DUTY IS DISCHARGED.
+            small IS APPOINTED SUM OF small AND 40000
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe("Cannot assign PEER to 'small' (declared as SAUSAGE-ROLL).");
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method accepts a case literal which fits the switch type.
+    /// </summary>
+    /// <param name="literal">The case literal.</param>
+    [Theory]
+    [InlineData("3")]
+    public void Check_CaseLiteralWhichFitsSwitchType_Succeeds(string literal)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            IN WHICH CAPACITY? small
+              WHEN ACTING AS {literal}
+                THAT WILL DO.
+            NOTHING COULD BE MORE SATISFACTORY.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports a case literal which the switch type cannot hold.
+    /// </summary>
+    /// <param name="literal">The case literal.</param>
+    /// <param name="message">The expected diagnostic message.</param>
+    [Theory]
+    [InlineData("40000", "40000 is out of range for SAUSAGE-ROLL.")]
+    public void Check_CaseLiteralOutOfRange_ReportsError(string literal, string message)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME small AS A SAUSAGE-ROLL BEING 1
+            IN WHICH CAPACITY? small
+              WHEN ACTING AS {literal}
+                THAT WILL DO.
+            NOTHING COULD BE MORE SATISFACTORY.
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe(message);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method chooses the overload which the literal argument suits best.
+    /// </summary>
+    /// <param name="first">The parameter type of the overload which should not be chosen.</param>
+    /// <param name="second">The parameter type of the overload which should be chosen.</param>
+    [Theory]
+    [InlineData("SAUSAGE-ROLL", "PEER")]
+    [InlineData("SAUSAGE-ROLL", "CHANCELLOR")]
+    public void Check_LiteralArgumentSuitingOneOverloadBest_ChoosesThatOverload(string first, string second)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM pick UNDER THE TERMS OF value AS A {first} TO FIND YARN
+              AND SO I FIND "first"
+            MY DUTY IS DISCHARGED.
+            IT IS MY DUTY TO PERFORM pick UNDER THE TERMS OF value AS A {second} TO FIND PEER
+              AND SO I FIND 2
+            MY DUTY IS DISCHARGED.
+            PRAY WELCOME chosen AS A PEER BEING SUMMON pick WITH 1 IF YOU PLEASE.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports a call whose literal argument suits two overloads equally.
+    /// </summary>
+    /// <param name="first">The parameter type of the first overload.</param>
+    /// <param name="second">The parameter type of the second overload.</param>
+    [Theory]
+    [InlineData("SAUSAGE-ROLL", "PIRATE")]
+    public void Check_LiteralArgumentWithEquallyGoodOverloads_ReportsAmbiguity(string first, string second)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            IT IS MY DUTY TO PERFORM pick UNDER THE TERMS OF value AS A {first} TO FIND YARN
+              AND SO I FIND "first"
+            MY DUTY IS DISCHARGED.
+            IT IS MY DUTY TO PERFORM pick UNDER THE TERMS OF value AS A {second} TO FIND YARN
+              AND SO I FIND "second"
+            MY DUTY IS DISCHARGED.
+            BEHOLD SUMMON pick WITH 1 IF YOU PLEASE.
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldContain("ambiguous");
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method accepts an exit code of a type which widens to <c>PEER</c>.
+    /// </summary>
+    /// <param name="type">The type of the exit code.</param>
+    /// <param name="value">The value of the exit code.</param>
+    [Theory]
+    [InlineData("PEER", "1")]
+    [InlineData("SAUSAGE-ROLL", "1")]
+    [InlineData("PIRATE", "1")]
+    [InlineData("STANDING PIRATE", "1")]
+    public void Check_ProgrammeReturnOfIntegerWhichWidensToPeer_Succeeds(string type, string value)
+    {
+        TypeCheckResult result = this.Check($$"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME code AS A {{type}} BEING {{value}}
+            AND SO I FIND code
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an exit code which does not widen to <c>PEER</c>.
+    /// </summary>
+    /// <param name="type">The type of the exit code.</param>
+    /// <param name="value">The value of the exit code.</param>
+    /// <param name="message">The expected diagnostic message.</param>
+    [Theory]
+    [InlineData("CHANCELLOR", "1", "The exit code of a programme must be PEER, got CHANCELLOR.")]
+    [InlineData("STANDING PEER", "1", "The exit code of a programme must be PEER, got STANDING PEER.")]
+    [InlineData("FATHOM", "2.5", "The exit code of a programme must be PEER, got FATHOM.")]
+    [InlineData("YARN", "\"x\"", "The exit code of a programme must be PEER, got YARN.")]
+    public void Check_ProgrammeReturnOfOtherType_ReportsError(string type, string value, string message)
+    {
+        TypeCheckResult result = this.Check($$"""
+            HARK! "Test"
+            PRINCIPALS
+            THE CURTAIN RISES.
+            PRAY WELCOME code AS A {{type}} BEING {{value}}
+            AND SO I FIND code
+            FINALE.
+            """);
+
+        result.Diagnostics.ShouldHaveSingleItem().Message.ShouldBe(message);
     }
 
     /// <summary>

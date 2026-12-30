@@ -1,4 +1,5 @@
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Parser;
 
 namespace BWHazel.TopsyTurvy.Tests.Parser;
@@ -65,7 +66,7 @@ public class TopsyTurvyParserStatementTests
         ExpressionCastNode node = this.ParseFirstExpressionStatement<ExpressionCastNode>("AS IT WERE x AS A YARN");
 
         node.Expression.ShouldNotBeNull();
-        node.NewType.ShouldBe(LiteralType.String);
+        node.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
     }
 
     /// <summary>
@@ -404,7 +405,7 @@ public class TopsyTurvyParserStatementTests
     }
 
     /// <summary>
-    /// Tests that a function parameter declared <c>AS A LITTLE LIST OF &lt;type&gt;</c> produces a <see cref="TypedParameter"/> with <see cref="LiteralType.Array"/> and the correct element type.
+    /// Tests that a function parameter declared <c>AS A LITTLE LIST OF &lt;type&gt;</c> produces a <see cref="TypedParameter"/> with <see cref="ArrayTypeAnnotation"/> and the correct element type.
     /// </summary>
     [Fact]
     public void Parse_FunctionDefinition_WithArrayParameter_SetsArrayTypeAndElementType()
@@ -418,12 +419,11 @@ public class TopsyTurvyParserStatementTests
 
         TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
         parameter.Name.ShouldBe("nums");
-        parameter.Type.ShouldBe(LiteralType.Array);
-        parameter.ArrayElementType.ShouldBe(LiteralType.Integer);
+        parameter.TypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
-    /// Tests that a function declared <c>TO FIND LITTLE LIST OF &lt;type&gt;</c> produces a <see cref="FunctionDefinitionNode"/> with <see cref="LiteralType.Array"/> and the correct return element type.
+    /// Tests that a function declared <c>TO FIND LITTLE LIST OF &lt;type&gt;</c> produces a <see cref="FunctionDefinitionNode"/> with <see cref="ArrayTypeAnnotation"/> and the correct return element type.
     /// </summary>
     [Fact]
     public void Parse_FunctionDefinition_WithArrayReturnType_SetsReturnTypeAndElementType()
@@ -435,15 +435,14 @@ public class TopsyTurvyParserStatementTests
 
         FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
 
-        node.ReturnType.ShouldBe(LiteralType.Array);
-        node.ReturnArrayElementType.ShouldBe(LiteralType.String);
+        node.ReturnTypeAnnotation.ShouldBeOfType<ArrayTypeAnnotation>().Element.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
     }
 
     /// <summary>
-    /// Tests that a scalar-typed parameter still leaves <see cref="TypedParameter.ArrayElementType"/> as <c>null</c>.
+    /// Tests that a scalar-typed parameter produces a <see cref="TypedParameter"/> with a <see cref="ScalarTypeAnnotation"/>.
     /// </summary>
     [Fact]
-    public void Parse_FunctionDefinition_WithScalarParameter_LeavesArrayElementTypeNull()
+    public void Parse_FunctionDefinition_WithScalarParameter_SetsScalarTypeAnnotation()
     {
         string statements = """
             IT IS MY DUTY TO PERFORM greet UNDER THE TERMS OF name AS A YARN
@@ -453,11 +452,11 @@ public class TopsyTurvyParserStatementTests
         FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
 
         TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
-        parameter.ArrayElementType.ShouldBeNull();
+        parameter.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>();
     }
 
     /// <summary>
-    /// Tests that a function parameter declared <c>AS A GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="TypedParameter"/> with <see cref="LiteralType.Pointer"/> and the correct pointee type.
+    /// Tests that a function parameter declared <c>AS A GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="TypedParameter"/> with <see cref="PointerTypeAnnotation"/> and the correct pointee type.
     /// </summary>
     [Fact]
     public void Parse_FunctionDefinition_WithPointerParameter_SetsPointerTypeAndPointeeType()
@@ -471,13 +470,11 @@ public class TopsyTurvyParserStatementTests
 
         TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
         parameter.Name.ShouldBe("target");
-        parameter.Type.ShouldBe(LiteralType.Pointer);
-        parameter.PointeeType.ShouldBe(LiteralType.Integer);
-        parameter.ArrayElementType.ShouldBeNull();
+        parameter.TypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
-    /// Tests that a function declared <c>TO FIND GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="FunctionDefinitionNode"/> with <see cref="LiteralType.Pointer"/> and the correct return pointee type.
+    /// Tests that a function declared <c>TO FIND GALLERY PICTURE OF &lt;type&gt;</c> produces a <see cref="FunctionDefinitionNode"/> with <see cref="PointerTypeAnnotation"/> and the correct return pointee type.
     /// </summary>
     [Fact]
     public void Parse_FunctionDefinition_WithPointerReturnType_SetsReturnTypeAndPointeeType()
@@ -489,26 +486,7 @@ public class TopsyTurvyParserStatementTests
 
         FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
 
-        node.ReturnType.ShouldBe(LiteralType.Pointer);
-        node.ReturnPointeeType.ShouldBe(LiteralType.String);
-        node.ReturnArrayElementType.ShouldBeNull();
-    }
-
-    /// <summary>
-    /// Tests that a scalar-typed parameter leaves <see cref="TypedParameter.PointeeType"/> as <c>null</c>.
-    /// </summary>
-    [Fact]
-    public void Parse_FunctionDefinition_WithScalarParameter_LeavesPointeeTypeNull()
-    {
-        string statements = """
-            IT IS MY DUTY TO PERFORM greet UNDER THE TERMS OF name AS A YARN
-            MY DUTY IS DISCHARGED.
-            """;
-
-        FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
-
-        TypedParameter parameter = node.Parameters.ShouldHaveSingleItem();
-        parameter.PointeeType.ShouldBeNull();
+        node.ReturnTypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
     }
 
     /// <summary>
@@ -525,10 +503,8 @@ public class TopsyTurvyParserStatementTests
         FunctionDefinitionNode node = this.ParseFirstStatement<FunctionDefinitionNode>(statements);
 
         node.Parameters.Count.ShouldBe(2);
-        node.Parameters[0].Type.ShouldBe(LiteralType.Pointer);
-        node.Parameters[0].PointeeType.ShouldBe(LiteralType.Integer);
-        node.Parameters[1].Type.ShouldBe(LiteralType.Integer);
-        node.Parameters[1].PointeeType.ShouldBeNull();
+        node.Parameters[0].TypeAnnotation.ShouldBeOfType<PointerTypeAnnotation>().Pointee.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
+        node.Parameters[1].TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Integer);
     }
 
     /// <summary>
@@ -727,7 +703,7 @@ public class TopsyTurvyParserStatementTests
         AssignmentNode assignment = this.ParseFirstStatement<AssignmentNode>("x IS APPOINTED AS IT WERE y AS A YARN");
 
         ExpressionCastNode cast = assignment.Value.ShouldBeOfType<ExpressionCastNode>();
-        cast.NewType.ShouldBe(LiteralType.String);
+        cast.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
     }
 
     /// <summary>
@@ -739,7 +715,7 @@ public class TopsyTurvyParserStatementTests
         DeclarationNode declaration = this.ParseFirstStatement<DeclarationNode>("PRAY WELCOME x AS A YARN BEING AS IT WERE y AS A YARN");
 
         ExpressionCastNode cast = declaration.InitialValue.ShouldBeOfType<ExpressionCastNode>();
-        cast.NewType.ShouldBe(LiteralType.String);
+        cast.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.String);
     }
 
     /// <summary>

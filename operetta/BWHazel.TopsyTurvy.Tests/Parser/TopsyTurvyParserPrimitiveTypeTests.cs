@@ -1,5 +1,6 @@
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.Parser;
 
 namespace BWHazel.TopsyTurvy.Tests.Parser;
@@ -56,7 +57,7 @@ public class TopsyTurvyParserPrimitiveTypeTests
     {
         DeclarationNode node = this.ParseDeclaration($"PRAY WELCOME x AS A {keyword}");
 
-        node.Type.ShouldBe(expectedType);
+        node.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(expectedType);
     }
 
     /// <summary>

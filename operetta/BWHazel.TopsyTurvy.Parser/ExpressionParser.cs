@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Superpower;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
+using Superpower;
 using static BWHazel.TopsyTurvy.Parser.ParserHelpers;
 
 namespace BWHazel.TopsyTurvy.Parser;
@@ -24,11 +25,16 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// </para>
 /// <para>
 /// ### Type Keywords
-/// The <c>TypeKeyword</c> parser matches on type keywords, returning the corresponding <see cref="LiteralType"/> value.
-/// For example, <c>PEER</c> returns <see cref="LiteralType"/><c>.Integer</c> and <c>STANDING PEER</c> returns
+/// The <c>TypeKeyword</c> parser matches on type keywords, returning a <see cref="ScalarTypeAnnotation"/> with the corresponding
+/// <see cref="LiteralType"/> and the source span of the keyword.
+/// For example, <c>PEER</c> returns the kind <see cref="LiteralType"/><c>.Integer</c> and <c>STANDING PEER</c> returns
 /// <see cref="LiteralType"/><c>.UnsignedInteger</c>.  This parser lives in <see cref="ExpressionParser"/>
 /// (rather than <see cref="StatementParser"/>) because it is also needed by <see cref="ExpressionCast"/> at the
 /// expression layer; placing it here avoids a circular static-field initialisation dependency.
+/// </para>
+/// <para>
+/// The keywords themselves are matched by <c>ScalarTypeKind</c>, a helper parser not intended to be used directly,
+/// which returns only the <see cref="LiteralType"/>.  <c>TypeKeyword</c> wraps it to capture the source span.
 /// </para>
 /// <para>
 /// The <c>STANDING</c> modifier is tried first as a two-token sequence (<c>STANDING &lt;integer-type&gt;</c>).  If the token following <c>STANDING</c> is not an integer type keyword, the combinator backtracks
@@ -36,8 +42,9 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// </para>
 /// <para>
 /// <c>ParameterOrReturnTypeKeyword</c> builds on <c>TypeKeyword</c> to also accept <c>LITTLE LIST OF &lt;type&gt;</c> and
-/// <c>GALLERY PICTURE OF &lt;type&gt;</c> in a function parameter or return-type position.  It returns the type together with
-/// the array element type or pointer pointee type, whichever applies.
+/// <c>GALLERY PICTURE OF &lt;type&gt;</c> in a function parameter or return-type position.  It returns a
+/// <see cref="TypeAnnotation"/>: <see cref="ScalarTypeAnnotation"/> for a scalar type, <see cref="ArrayTypeAnnotation"/> holding the element type, or
+/// <see cref="PointerTypeAnnotation"/> holding the pointee type.
 /// </para>
 /// <para>
 /// ### Operators
@@ -696,13 +703,14 @@ public static class ExpressionParser
          }).Try();
 
     /// <summary>
-    /// Parses a Topsy Turvy type keyword and returns the corresponding <see cref="LiteralType"/> value.
+    /// Parses a scalar type keyword into its <see cref="LiteralType"/>.
     /// </summary>
     /// <remarks>
     /// The <c>STANDING &lt;integer-type&gt;</c> two-token sequence is tried first and on failure the
     /// combinator backtracks to the start of the type position.
     /// </remarks>
-    public static readonly TextParser<LiteralType> TypeKeyword =
+    private static readonly TextParser<LiteralType> ScalarTypeKind =
+
         // Unsigned integer types.
         (from _ in Lexer.Keyword(Keywords.TypeNames.Standing)
          from baseType in Ws(
@@ -741,27 +749,42 @@ public static class ExpressionParser
             .Value(LiteralType.Null));
 
     /// <summary>
-    /// Parses a parameter or return type annotation, which may be a scalar <see cref="TypeKeyword"/>, an
-    /// array type (<c>LITTLE LIST OF &lt;type&gt;</c>) or a pointer type (<c>GALLERY PICTURE OF &lt;type&gt;</c>).
+    /// Parses a scalar type into its written form.
+    /// </summary>
+    public static readonly TextParser<ScalarTypeAnnotation> TypeKeyword =
+        from startOffset in Parse.Ref(() => CurrentOffset!)
+        from kind in Parse.Ref(() => ScalarTypeKind!)
+        from endOffset in Parse.Ref(() => CurrentOffset!)
+        select new ScalarTypeAnnotation()
+        {
+            Kind = kind,
+            Span = BuildSpan(startOffset, endOffset)
+        };
+
+    /// <summary>
+    /// Parses a parameter or return type, which may be a scalar <see cref="TypeKeyword"/>, an array type
+    /// (<c>LITTLE LIST OF &lt;type&gt;</c>) or a pointer type (<c>GALLERY PICTURE OF &lt;type&gt;</c>).
     /// </summary>
     /// <remarks>
     /// Used by <see cref="StatementParser.ParameterList"/> and the <c>TO FIND</c> return-type clause of
     /// <see cref="StatementParser.FunctionDefinition"/>. Unlike <see cref="StatementParser.ArrayDeclaration"/>
     /// and <see cref="StatementParser.PointerDeclaration"/>, this position has no mutability modifier, size
-    /// clause or initial value: a parameter or return type is a plain scalar type, an array of one, or a
-    /// pointer to one, nothing else.  The tuple carries the element type for an array and the pointee type for a
-    /// pointer, each <c>null</c> for any other kind of type.
+    /// clause or initial value.
     /// </remarks>
-    public static readonly TextParser<(LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)> ParameterOrReturnTypeKeyword =
-        (from _ in Lexer.Keyword(Keywords.TypeNames.LittleListOf)
+    public static readonly TextParser<TypeAnnotation> ParameterOrReturnTypeKeyword =
+        (from startOffset in Parse.Ref(() => CurrentOffset!)
+         from _ in Lexer.Keyword(Keywords.TypeNames.LittleListOf)
          from elementType in Ws(TypeKeyword)
-         select (LiteralType.Array, (LiteralType?)elementType, (LiteralType?)null))
+         from endOffset in Parse.Ref(() => CurrentOffset!)
+         select (TypeAnnotation)new ArrayTypeAnnotation() { Element = elementType, Span = BuildSpan(startOffset, endOffset) })
             .Try()
-            .Or((from _ in Lexer.Keyword(Keywords.TypeNames.GalleryPictureOf)
+            .Or((from startOffset in Parse.Ref(() => CurrentOffset!)
+                 from _ in Lexer.Keyword(Keywords.TypeNames.GalleryPictureOf)
                  from pointeeType in Ws(TypeKeyword)
-                 select (LiteralType.Pointer, (LiteralType?)null, (LiteralType?)pointeeType))
+                 from endOffset in Parse.Ref(() => CurrentOffset!)
+                 select (TypeAnnotation)new PointerTypeAnnotation() { Pointee = pointeeType, Span = BuildSpan(startOffset, endOffset) })
                 .Try())
-            .Or(TypeKeyword.Select(static type => (type, (LiteralType?)null, (LiteralType?)null)));
+            .Or(TypeKeyword.Select(static type => (TypeAnnotation)type));
 
     /// <summary>
     /// Parses an array element access expression.
@@ -864,7 +887,7 @@ public static class ExpressionParser
         select (Expression)new ExpressionCastNode()
         {
             Expression = expression,
-            NewType = newType,
+            TypeAnnotation = newType,
             Span = BuildSpan(startOffset, endOffset)
         };
 

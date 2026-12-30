@@ -1,7 +1,8 @@
 using System.Linq;
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -149,7 +150,11 @@ public class VisualGraphBuilderExpressionTests : VisualGraphBuilderTestBase
         ExpressionCastNode cast = new()
         {
             Expression = IntegerLiteral(1),
-            NewType = LiteralType.Double,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Double,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan
         };
 
@@ -240,7 +245,7 @@ public class VisualGraphBuilderExpressionTests : VisualGraphBuilderTestBase
         {
             Name = "f",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("x", LiteralType.Integer, PlaceholderSpan)],
+            Parameters = [new TypedParameter("x", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [new PrintNode { Expression = Identifier("x"), Span = PlaceholderSpan }],
             Span = PlaceholderSpan,
         };

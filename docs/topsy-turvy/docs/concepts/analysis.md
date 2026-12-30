@@ -1,5 +1,5 @@
 ---
-sidebar_position: 9
+sidebar_position: 10
 ---
 
 # Analysis
@@ -37,9 +37,8 @@ Each entry in the table is a `SymbolInfo` object, which records the following pr
 |`Name`|`string`|The declared name, e.g. `TotalLords`.|
 |`Kind`|`SymbolKind`|Whether the symbol is a variable, function or parameter (please see below).|
 |`TypeDisplayName`|`string?`|The Topsy Turvy type keyword for variables, for example `PEER` or `FATHOM`.|
-|`TypedParameters`|`IReadOnlyList<TypedParameter>?`|The typed parameters for function symbols.  Each `TypedParameter` record carries the parameter `Name`, declared `LiteralType`, source `Span` and, for array and pointer parameters, the element or pointee type.|
-|`DeclaredArrayElementType`|`LiteralType?`|The element type of a symbol, or of a function return value, declared as an array.|
-|`DeclaredPointeeType`|`LiteralType?`|The pointee type of a symbol, or of a function return value, declared as a pointer.|
+|`TypedParameters`|`IReadOnlyList<SymbolParameter>?`|The parameters of a function symbol, each with a name and a `TopsyTurvyType`.|
+|`DeclaredType`|`TopsyTurvyType?`|The type of a variable or parameter, or the return type of a function.  `null` for a void function.|
 |`DefinitionLine`|`int`|The 1-indexed source line where the symbol is declared.  `0` means the position could not be determined.|
 |`DefinitionColumn`|`int`|The 1-indexed source column where the symbol name begins.  `0` means the position could not be determined.|
 |`Documentation`|`DocumentationComment?`|The documentation associated with the symbol.|
@@ -57,7 +56,7 @@ The `SymbolKind` enum classifies what type of named entity a symbol represents:
 
 The `SymbolTable` is constructed by calling `SymbolTable.Build(program, originalSource)`, which takes the root `ProgramNode` from the [AST](./ast.md) and the original, unprocessed source text.
 
-Standard Library and admitted external functions are added separately, after `Build`, by calling `SymbolTable.AddExternalFunction(name, parameters, returnType, returnArrayElementType, documentation)` once per function.  This call returns `false`, without overwriting the existing entry, if a symbol of that name already exists and was not itself added by an earlier call to `AddExternalFunction`: a Topsy Turvy declaration always shadows an external function of the same bare name.  This population step is performed by a per-host `ExternalFunctionRegistrar` class, one each in the Language Server, Web Editor and Embedded components rather than in `Analysis` itself, since each host loads its own `BindingCatalogue` differently.  Please see [Function Binding](./function-binding.md) for more details of how Standard Library and external functions become available to `SUMMON` calls.
+Standard Library and imported external functions are added separately, after `Build`, by calling `SymbolTable.AddExternalFunction(name, parameters, returnType, documentation)` once per function.  This call returns `false`, without overwriting the existing entry, if a symbol of that name already exists and was not itself added by an earlier call to `AddExternalFunction`: a Topsy Turvy declaration always shadows an external function of the same bare name.  This population step is performed by a per-host `ExternalFunctionRegistrar` class, one each in the Language Server, Web Editor and Embedded components rather than in `Analysis` itself, since each host loads its own `BindingCatalogue` differently.  Please see [Function Binding](./function-binding.md) for more details of how Standard Library and external functions become available to `SUMMON` calls.
 
 The builder walks the AST recursively, collecting `DeclarationNode` instances (variables), `FunctionDefinitionNode` instances (functions and their parameters) and descending into nested blocks such as conditionals, loops and switch statements.  For declarations and functions, definition positions are taken from the node `NameSpan`, not `Span`: `Span` covers the whole statement starting at its opening keyword, while `NameSpan` covers only the declared identifier (please see the Source Positions section on the [AST](./ast.md#source-positions) page).  Parameters carry their own `Span` independently of the function they belong to, so each reports its own position within the `UNDER THE TERMS OF` clause rather than reusing the position of the function.
 
@@ -156,7 +155,7 @@ new ProgramNode()
         new DeclarationNode()
         {
             Name = "Count",
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation() { Kind = LiteralType.Integer },
             InitialValue = new LiteralNode() { Type = LiteralType.Integer, Value = 0 },
         },
         new PrintNode()

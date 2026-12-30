@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -181,7 +182,7 @@ public class VisualNodeFactoryTests
         IReadOnlyList<TopsyTurvyVisualNodeModel> created = CreateStatement("SwitchOpener", diagram);
 
         TopsyTurvyVisualNodeModel caseHeader = created.Single(node => node.StatementType == "SwitchCaseBranch");
-        caseHeader.NodeLiteralType.ShouldBe(LiteralType.Integer);
+        caseHeader.NodeType.ShouldBe(new ScalarType(LiteralType.Integer));
         caseHeader.LiteralValue.ShouldBe("1");
     }
 
@@ -259,7 +260,7 @@ public class VisualNodeFactoryTests
         TopsyTurvyVisualNodeModel? node = VisualNodeFactory.CreateExpression("LiteralNode", Origin, diagram, ref counter);
 
         node.ShouldNotBeNull();
-        node.NodeLiteralType.ShouldBe(LiteralType.String);
+        node.NodeType.ShouldBe(new ScalarType(LiteralType.String));
     }
 
     /// <summary>
@@ -274,7 +275,7 @@ public class VisualNodeFactoryTests
         TopsyTurvyVisualNodeModel? node = VisualNodeFactory.CreateExpression("ExpressionCastNode", Origin, diagram, ref counter);
 
         node.ShouldNotBeNull();
-        node.NodeLiteralType.ShouldBe(LiteralType.Integer);
+        node.NodeType.ShouldBe(new ScalarType(LiteralType.Integer));
         node.Subtitle.ShouldBe("→ PEER");
     }
 

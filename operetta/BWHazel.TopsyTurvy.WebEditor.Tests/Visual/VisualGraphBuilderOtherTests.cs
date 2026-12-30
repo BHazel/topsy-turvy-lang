@@ -1,6 +1,7 @@
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -128,7 +129,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             SizeExpression = IntegerLiteral(5),
             InitialValues = [],
             Span = PlaceholderSpan
@@ -150,7 +151,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             InitialValues = [IntegerLiteral(1), IntegerLiteral(2)],
             Span = PlaceholderSpan,
         };
@@ -172,7 +173,7 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "items",
             NameSpan = PlaceholderSpan,
-            ElementType = LiteralType.Integer,
+            TypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             IsConstant = true,
             InitialValues = [],
             Span = PlaceholderSpan,
@@ -193,7 +194,11 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "a",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan
         };
 
@@ -201,7 +206,11 @@ public class VisualGraphBuilderOtherTests : VisualGraphBuilderTestBase
         {
             Name = "b",
             NameSpan = PlaceholderSpan,
-            Type = LiteralType.Integer,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan
         };
 

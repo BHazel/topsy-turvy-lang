@@ -1,10 +1,12 @@
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.TypeSystem;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
 using Blazor.Diagrams.Core.Models.Base;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -238,13 +240,17 @@ public class VisualGraphToAstConverterExpressionTests : VisualGraphToAstConverte
         ExpressionCastNode cast = new()
         {
             Expression = new LiteralNode() { Value = 1, Type = LiteralType.Integer, Span = PlaceholderSpan },
-            NewType = LiteralType.Double,
+            TypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Double,
+                Span = PlaceholderSpan
+            },
             Span = PlaceholderSpan
         };
 
         ExpressionCastNode result = (ExpressionCastNode)ExtractExpression(RoundTripExpression(cast));
 
-        result.NewType.ShouldBe(LiteralType.Double);
+        result.TypeAnnotation.ShouldBeOfType<ScalarTypeAnnotation>().Kind.ShouldBe(LiteralType.Double);
         ((LiteralNode)result.Expression).Value.ShouldBe(1);
     }
 
@@ -379,7 +385,7 @@ public class VisualGraphToAstConverterExpressionTests : VisualGraphToAstConverte
         {
             StatementType = "LiteralNode",
             LiteralValue = value.ToString(),
-            NodeLiteralType = LiteralType.Integer,
+            NodeType = new ScalarType(LiteralType.Integer),
         };
         node.AddPort(new TopsyTurvyVisualPortModel(node, PortAlignment.Right, "Out", VisualPortRole.DataOut));
         diagram.Nodes.Add(node);

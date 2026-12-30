@@ -1,3 +1,5 @@
+using BWHazel.TopsyTurvy.Ast.Types;
+
 namespace BWHazel.TopsyTurvy.Ast;
 
 /// <summary>
@@ -8,7 +10,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// This corresponds to the <c>AS IT WERE</c> ... <c>AS A</c> type cast expression in Topsy Turvy.  It allows converting a
 /// value from one type to another without modifying the original variable and returns the cast result directly as an
 /// <see cref="Expression"/>.  Every expression cast consists of an <see cref="Expression"/> to cast and a destination
-/// type, <see cref="NewType"/>.  The cast result can be used anywhere an expression is expected.  When used as a
+/// type, <see cref="TypeAnnotation"/>.  The cast result can be used anywhere an expression is expected.  When used as a
 /// standalone statement the result is stored in the implicit <c>JUST SO</c> variable via the
 /// <c>ExpressionStatement</c> execution path.
 /// </para>
@@ -28,7 +30,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 ///     * The <see cref="Expression"/> property set to a <see cref="LiteralNode"/>, as <c>20</c> is a literal, with:
 ///         * The <see cref="LiteralNode.Type"/> property set to <see cref="LiteralType.Integer"/>.
 ///         * The <see cref="LiteralNode.Value"/> property set to <c>20</c>.
-///     * The <see cref="NewType"/> property set to <see cref="LiteralType"/>.<c>Double</c>.
+///     * The <see cref="TypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Double</c>.
 /// * The <see cref="PrintNode"/> with its <see cref="PrintNode.Expression"/> set to an <see cref="IdentifierNode"/> with
 ///   <see cref="IdentifierNode.Name"/> set to <c>JUST SO</c> (or convenience constant <see cref="Keywords"/><c>.SpecialNames.JustSo</c>).
 /// </para>
@@ -44,7 +46,11 @@ namespace BWHazel.TopsyTurvy.Ast;
 ///         Value = 20,
 ///         Span = new() { /* ... */ }
 ///     },
-///     NewType = LiteralType.Double,
+///     TypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Double,
+///         Span = new() { /* ... */ }
+///     },
 ///     Span = new() { /* ... */ }
 /// };
 /// 
@@ -73,10 +79,10 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// * The <see cref="ExpressionCastNode"/> with:
 ///     * The <see cref="Expression"/> property set to an <see cref="IdentifierNode"/>, as <c>ParadoxBirthday</c> is a variable, with:
 ///         * The <see cref="IdentifierNode.Name"/> property set to <c>ParadoxBirthday</c>.
-///     * The <see cref="NewType"/> property set to <see cref="LiteralType"/>.<c>Double</c>.
+///     * The <see cref="TypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Double</c>.
 /// * The <see cref="DeclarationNode"/> with:
 ///     * The <see cref="DeclarationNode.Name"/> property set to <c>Years</c>.
-///     * The <see cref="DeclarationNode.Type"/> property set to <see cref="LiteralType"/>.<c>Double</c>.
+///     * The <see cref="DeclarationNode.TypeAnnotation"/> property set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Double</c>.
 ///     * The <see cref="DeclarationNode.InitialValue"/> property set to a <see cref="PrefixExpressionNode"/> using the <see cref="Operator"/>.<c>Quotient</c> operator, with:
 ///         * <see cref="PrefixExpressionNode.Arguments"/> containing an <see cref="IdentifierNode"/> for <c>JUST SO</c> and a <see cref="LiteralNode"/> for <c>4</c>.
 /// </para>
@@ -91,14 +97,22 @@ namespace BWHazel.TopsyTurvy.Ast;
 ///         Name = "ParadoxBirthday",
 ///         Span = new() { /* ... */ }
 ///     },
-///     NewType = LiteralType.Double,
+///     TypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Double,
+///         Span = new() { /* ... */ }
+///     },
 ///     Span = new() { /* ... */ }
 /// };
 /// 
 /// new DeclarationNode()
 /// {
 ///     Name = "Years",
-///     Type = LiteralType.Double,
+///     TypeAnnotation = new ScalarTypeAnnotation()
+///     {
+///         Kind = LiteralType.Double,
+///         Span = new() { /* ... */ }
+///     },
 ///     InitialValue = new PrefixExpressionNode()
 ///     {
 ///         Operator = Operator.Quotient,
@@ -133,7 +147,7 @@ public class ExpressionCastNode : Expression
     public required Expression Expression { get; init; }
 
     /// <summary>
-    /// Gets or initialises the destination type.
+    /// Gets or initialises the type to cast to.
     /// </summary>
-    public required LiteralType NewType { get; init; }
+    public required TypeAnnotation TypeAnnotation { get; init; }
 }

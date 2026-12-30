@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Analysis;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Analysis;
 
@@ -107,8 +108,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {
@@ -141,8 +142,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {
@@ -169,8 +170,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {
@@ -197,8 +198,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {
@@ -225,8 +226,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {
@@ -253,8 +254,8 @@ public class HoverMarkdownBuilderDocumentationCommentTests
             Kind = SymbolKind.Function,
             TypedParameters =
                 [
-                    new TypedParameter("Start", LiteralType.Integer, new(new(0, 0), new(0, 0))),
-                    new TypedParameter("End", LiteralType.Integer, new(new(0, 0), new(0, 0)))
+                    new SymbolParameter("Start", new ScalarType(LiteralType.Integer)),
+                    new SymbolParameter("End", new ScalarType(LiteralType.Integer))
                 ],
             Documentation = new DocumentationComment()
             {

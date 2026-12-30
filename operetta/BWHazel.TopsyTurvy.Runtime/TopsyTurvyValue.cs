@@ -1,7 +1,8 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Runtime;
 
@@ -39,10 +40,9 @@ namespace BWHazel.TopsyTurvy.Runtime;
 ///
 /// </para>
 /// <para>
-/// An array value also records its declared element type in <see cref="ArrayElementType"/> and a pointer value the type
-/// it refers to in <see cref="PointeeType"/>.  Both are required by their factory methods, so every array and pointer
-/// value has one, and both are <c>null</c> for any other kind of value.  They exist so that overload resolution can
-/// tell apart functions that differ only in an array element type or a pointer pointee type, even for an empty array.
+/// <see cref="Type"/> is the full type of a value, including the element type of an array, even an empty one, and the
+/// pointee type of a pointer.  A <c>NAUGHT</c> value held by a variable keeps the declared type of that variable,
+/// while <see cref="LiteralType"/> still reports it as <c>Null</c>.
 /// </para>
 /// </remarks>
 public sealed class TopsyTurvyValue
@@ -51,15 +51,21 @@ public sealed class TopsyTurvyValue
     /// Initialises a new instance of the <see cref="TopsyTurvyValue"/> class with the specified raw value and type.
     /// </summary>
     /// <param name="rawValue">The underlying .NET value.</param>
-    /// <param name="literalType">The Topsy Turvy literal type of the value.</param>
-    /// <param name="arrayElementType">The declared element type when the value is an array, otherwise <c>null</c>.</param>
-    /// <param name="pointeeType">The type of the value a pointer refers to when the value is a pointer, otherwise <c>null</c>.</param>
-    private TopsyTurvyValue(object? rawValue, LiteralType literalType, LiteralType? arrayElementType = null, LiteralType? pointeeType = null)
+    /// <param name="type">The type of the value.</param>
+    private TopsyTurvyValue(object? rawValue, TopsyTurvyType type)
     {
         this.RawValue = rawValue;
-        this.LiteralType = literalType;
-        this.ArrayElementType = arrayElementType;
-        this.PointeeType = pointeeType;
+        this.Type = type;
+    }
+
+    /// <summary>
+    /// Initialises a new instance of the <see cref="TopsyTurvyValue"/> class holding a scalar value.
+    /// </summary>
+    /// <param name="rawValue">The underlying .NET value.</param>
+    /// <param name="kind">The scalar kind of the value.</param>
+    private TopsyTurvyValue(object rawValue, LiteralType kind)
+        : this(rawValue, new ScalarType(kind))
+    {
     }
 
     /// <summary>
@@ -68,27 +74,47 @@ public sealed class TopsyTurvyValue
     public object? RawValue { get; }
 
     /// <summary>
-    /// Gets the Topsy Turvy literal type of this value.
+    /// Gets the type of this value.
     /// </summary>
-    public LiteralType LiteralType { get; }
+    public TopsyTurvyType Type { get; }
 
     /// <summary>
-    /// Gets the declared element type of an array value, or <c>null</c> when this value is not an array.
+    /// Gets the scalar kind of content this value holds, or <c>null</c> for an array or a pointer.
     /// </summary>
     /// <remarks>
-    /// Overload resolution reads this to tell apart two overloads that differ only in an array element type,
-    /// since the elements themselves cannot answer that for an empty array.
+    /// Any <c>NAUGHT</c> value gives <see cref="LiteralType.Null"/>, whatever its type.
     /// </remarks>
-    public LiteralType? ArrayElementType { get; }
+    public LiteralType? ScalarKind => this.RawValue is null
+        ? LiteralType.Null
+        : this.Type switch
+        {
+            ScalarType scalar => scalar.Kind,
+            ArrayType or PointerType => null,
+            _ => LiteralType.Null
+        };
 
     /// <summary>
-    /// Gets the type of the value a pointer refers to, or <c>null</c> when this value is not a pointer.
+    /// Gets a value indicating whether this value holds an array.
     /// </summary>
-    /// <remarks>
-    /// Overload resolution reads this to tell apart two overloads that differ only in pointee type.
-    /// Every pointer value has one as <see cref="Pointer"/> requires it.
-    /// </remarks>
-    public LiteralType? PointeeType { get; }
+    public bool IsArray => this.RawValue is not null && this.Type is ArrayType;
+
+    /// <summary>
+    /// Gets a value indicating whether this value holds a pointer.
+    /// </summary>
+    public bool IsPointer => this.RawValue is not null && this.Type is PointerType;
+
+    /// <summary>
+    /// Gets the Topsy Turvy name of what this value holds.
+    /// </summary>
+    public string DisplayName => this.RawValue is null
+        ? Keywords.TypeNames.Naught
+        : this.Type.DisplayName;
+
+    /// <summary>
+    /// Gets the name of the kind of content this value holds, as used in runtime error messages.
+    /// </summary>
+    public string KindName => this.ScalarKind?.ToString()
+        ?? (this.IsArray ? "Array" : "Pointer");
 
     /// <summary>
     /// Creates a 32-bit signed integer value (<c>PEER</c>).
@@ -224,11 +250,12 @@ public sealed class TopsyTurvyValue
     /// <summary>
     /// Creates a null value (<c>NAUGHT</c>).
     /// </summary>
+    /// <param name="declaredType">The type of the variable holding the value, or <c>null</c> for <c>NAUGHT</c> on its own.</param>
     /// <returns>A new <see cref="TopsyTurvyValue"/> representing null.</returns>
     /// <code>
     /// TopsyTurvyValue value = TopsyTurvyValue.Null();
     /// </code>
-    public static TopsyTurvyValue Null() => new(null, LiteralType.Null);
+    public static TopsyTurvyValue Null(TopsyTurvyType? declaredType = null) => new((object?)null, declaredType ?? new NullType());
 
     /// <summary>
     /// Creates an array value from a list of elements (<c>A LITTLE LIST OF</c>).
@@ -248,9 +275,9 @@ public sealed class TopsyTurvyValue
     ///     TopsyTurvyValue.Integer(3),
     /// ];
     /// 
-    /// TopsyTurvyValue value = TopsyTurvyValue.Array(elements, LiteralType.Integer);
+    /// TopsyTurvyValue value = TopsyTurvyValue.Array(elements, new ScalarType(LiteralType.Integer));
     /// </code>
-    public static TopsyTurvyValue Array(List<TopsyTurvyValue> elements, LiteralType elementType) => new(elements, LiteralType.Array, elementType);
+    public static TopsyTurvyValue Array(List<TopsyTurvyValue> elements, TopsyTurvyType elementType) => new(elements, new ArrayType(elementType));
 
     /// <summary>
     /// Creates a pointer value referring to the given target (<c>A GALLERY PICTURE OF</c>).
@@ -259,14 +286,60 @@ public sealed class TopsyTurvyValue
     /// <param name="pointeeType">The type of the value the pointer refers to, which every pointer value must carry.</param>
     /// <remarks>
     /// An unassigned pointer is represented by <see cref="Null"/>, not by this factory: a
-    /// <see cref="LiteralType"/><c>.Pointer</c> value always carries a real target.
+    /// pointer value always carries a real target.
     /// </remarks>
     /// <returns>A new <see cref="TopsyTurvyValue"/> wrapping the pointer target.</returns>
     /// <code>
     /// TopsyTurvyPointerTarget target = TopsyTurvyPointerTarget.ForVariable(environment, "Number");
-    /// TopsyTurvyValue value = TopsyTurvyValue.Pointer(target, LiteralType.Integer);
+    /// TopsyTurvyValue value = TopsyTurvyValue.Pointer(target, new ScalarType(LiteralType.Integer));
     /// </code>
-    public static TopsyTurvyValue Pointer(TopsyTurvyPointerTarget target, LiteralType pointeeType) => new(target, LiteralType.Pointer, pointeeType: pointeeType);
+    public static TopsyTurvyValue Pointer(TopsyTurvyPointerTarget target, TopsyTurvyType pointeeType) => new(target, new PointerType(pointeeType));
+
+    /// <summary>
+    /// Converts this value to the declared type of the variable, element or parameter receiving it.
+    /// </summary>
+    /// <param name="declaredType">The declared type.</param>
+    /// <remarks>
+    /// Numbers are widened, and an integer is narrowed where its value fits.  <c>NAUGHT</c> takes the declared type.
+    /// A value of an unrelated type is returned unchanged, as rejecting it is the job of the type checker.
+    /// </remarks>
+    /// <returns>The converted value.</returns>
+    /// <exception cref="TopsyTurvyRuntimeException">Thrown when a number is out of range for the declared type.</exception>
+    public TopsyTurvyValue ConvertTo(TopsyTurvyType declaredType)
+    {
+        if (declaredType is NullType or ErrorType || this.Type == declaredType)
+        {
+            return this;
+        }
+
+        if (this.RawValue is null)
+        {
+            return Null(declaredType);
+        }
+
+        if (declaredType is not ScalarType target || !TypeRules.IsNumeric(target) || !TypeRules.IsNumeric(this.Type))
+        {
+            return this;
+        }
+
+        if (TypeRules.IsAssignableFrom(target, this.Type))
+        {
+            return this.CastTo(target.Kind);
+        }
+
+        object? number = TypeRules.IsInteger(this.Type)
+            ? this.ScalarKind == LiteralType.UnsignedLong && (ulong)this.RawValue > long.MaxValue
+                ? null
+                : this.ToInt64()
+            : this.ToDouble();
+
+        return TypeRules.CheckNumericLiteral(number, target) switch
+        {
+            NumericLiteralFit.Fits => this.CastTo(target.Kind),
+            NumericLiteralFit.NotApplicable when number is double => this,
+            _ => throw new TopsyTurvyRuntimeException($"{this} is out of range for {target.DisplayName}.")
+        };
+    }
 
     /// <summary>
     /// Evaluates the truthiness of this value in a boolean context.
@@ -292,7 +365,7 @@ public sealed class TopsyTurvyValue
     /// TopsyTurvyValue.String("").IsTruthy();       // false
     /// TopsyTurvyValue.Null().IsTruthy();           // false
     /// </code>
-    public bool IsTruthy() => LiteralType switch
+    public bool IsTruthy() => this.ScalarKind switch
     {
         LiteralType.Integer => (int)this.RawValue! != 0,
         LiteralType.Long => (long)this.RawValue! != 0L,
@@ -308,8 +381,8 @@ public sealed class TopsyTurvyValue
         LiteralType.Char => (char)this.RawValue! != '\0',
         LiteralType.Boolean => (bool)this.RawValue!,
         LiteralType.Null => false,
-        LiteralType.Array => ((List<TopsyTurvyValue>)this.RawValue!).Count > 0,
-        LiteralType.Pointer => true,
+        _ when this.IsArray => ((List<TopsyTurvyValue>)this.RawValue!).Count > 0,
+        _ when this.IsPointer => true,
         _ => true
     };
 
@@ -348,17 +421,17 @@ public sealed class TopsyTurvyValue
     /// </code>
     public TopsyTurvyValue CastTo(LiteralType targetType)
     {
-        if (LiteralType == targetType)
+        if (this.ScalarKind == targetType)
         {
             return this;
         }
 
-        if (this.LiteralType == LiteralType.Array && targetType is not (LiteralType.String or LiteralType.Boolean))
+        if (this.IsArray && targetType is not (LiteralType.String or LiteralType.Boolean))
         {
             throw new TopsyTurvyRuntimeException($"Cannot cast an array to {targetType}.");
         }
 
-        if (this.LiteralType == LiteralType.Pointer && targetType is not (LiteralType.String or LiteralType.Boolean))
+        if (this.IsPointer && targetType is not (LiteralType.String or LiteralType.Boolean))
         {
             throw new TopsyTurvyRuntimeException($"Cannot cast a pointer to {targetType}.");
         }
@@ -405,14 +478,14 @@ public sealed class TopsyTurvyValue
     /// TopsyTurvyValue.Integer(42).ToString();     // "42"
     /// TopsyTurvyValue.Char('G').ToString();       // "G"
     /// </code>
-    public override string ToString() => LiteralType switch
+    public override string ToString() => this.ScalarKind switch
     {
         LiteralType.Boolean => (bool)this.RawValue!
             ? Keywords.Literals.Verity
             : Keywords.Literals.Nay,
         LiteralType.Null => Keywords.Literals.Naught,
-        LiteralType.Array => "[" + string.Join(", ", ((List<TopsyTurvyValue>)this.RawValue!).Select(v => v.ToString())) + "]",
-        LiteralType.Pointer => ((TopsyTurvyPointerTarget)this.RawValue!).ToString(),
+        _ when this.IsArray => "[" + string.Join(", ", ((List<TopsyTurvyValue>)this.RawValue!).Select(v => v.ToString())) + "]",
+        _ when this.IsPointer => ((TopsyTurvyPointerTarget)this.RawValue!).ToString(),
         LiteralType.Char => ((char)this.RawValue!).ToString(),
         _ => this.RawValue?.ToString() ?? Keywords.Literals.Naught
     };
@@ -426,7 +499,7 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="long"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to an integer.</exception>
-    private long ToInt64() => this.LiteralType switch
+    private long ToInt64() => this.ScalarKind switch
     {
         LiteralType.Integer => (long)(int)this.RawValue!,
         LiteralType.Long => (long)this.RawValue!,
@@ -447,7 +520,7 @@ public sealed class TopsyTurvyValue
                 : int.TryParse((string)this.RawValue!, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedInt)
                     ? (long)parsedInt
                     : throw new TopsyTurvyRuntimeException(this.GetInvalidCastErrorMessage(Keywords.TypeNames.Peer)),
-        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.LiteralType} to an integer.")
+        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.KindName} to an integer.")
     };
 
     /// <summary>
@@ -459,7 +532,7 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="ulong"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to an unsigned integer.</exception>
-    private ulong ToUInt64() => this.LiteralType switch
+    private ulong ToUInt64() => this.ScalarKind switch
     {
         LiteralType.Integer => (ulong)(int)this.RawValue!,
         LiteralType.Long => (ulong)(long)this.RawValue!,
@@ -478,7 +551,7 @@ public sealed class TopsyTurvyValue
             ulong.TryParse((string)this.RawValue!, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong parsed)
                 ? parsed
                 : throw new TopsyTurvyRuntimeException(this.GetInvalidCastErrorMessage(Keywords.TypeNames.Standing + " " + Keywords.TypeNames.Peer)),
-        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.LiteralType} to an unsigned integer.")
+        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.KindName} to an unsigned integer.")
     };
 
     /// <summary>
@@ -489,7 +562,7 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="double"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to a floating-point value.</exception>
-    private double ToDouble() => this.LiteralType switch
+    private double ToDouble() => this.ScalarKind switch
     {
         LiteralType.Integer => (double)(int)this.RawValue!,
         LiteralType.Long => (double)(long)this.RawValue!,
@@ -508,7 +581,7 @@ public sealed class TopsyTurvyValue
             double.TryParse((string)this.RawValue!, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
                 ? parsed
                 : throw new TopsyTurvyRuntimeException(this.GetInvalidCastErrorMessage(Keywords.TypeNames.Fathom)),
-        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.LiteralType} to a floating-point value.")
+        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.KindName} to a floating-point value.")
     };
 
     /// <summary>
@@ -520,7 +593,7 @@ public sealed class TopsyTurvyValue
     /// </remarks>
     /// <returns>The value represented as a <see cref="char"/>.</returns>
     /// <exception cref="TopsyTurvyRuntimeException">Thrown when the source type cannot be converted to a character.</exception>
-    private char ToChar() => this.LiteralType switch
+    private char ToChar() => this.ScalarKind switch
     {
         LiteralType.Integer => (char)(int)this.RawValue!,
         LiteralType.Long => (char)(long)this.RawValue!,
@@ -537,7 +610,7 @@ public sealed class TopsyTurvyValue
         LiteralType.Char => (char)this.RawValue!,
         LiteralType.String when !string.IsNullOrEmpty((string)this.RawValue!) => ((string)this.RawValue!)[0],
         LiteralType.String => throw new TopsyTurvyRuntimeException("Cannot cast an empty YARN to STITCH."),
-        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.LiteralType} to a character.")
+        _ => throw new TopsyTurvyRuntimeException($"Cannot convert {this.KindName} to a character.")
     };
 
     /// <summary>

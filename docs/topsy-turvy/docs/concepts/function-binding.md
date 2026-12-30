@@ -1,5 +1,5 @@
 ---
-sidebar_position: 6
+sidebar_position: 7
 ---
 
 # Function Binding
@@ -96,7 +96,7 @@ Scanning enforces a number of rules on every attributed method, failing immediat
 
 ### The Type Map
 
-The bound parameters and return type of a method are ordinary CLR types, such as `int` or `string`, but the Type Checker, Runtime and Analysis all work in terms of Topsy Turvy `LiteralType` values. `ClrTypeMap` is the single place this conversion happens, mapping each of the CLR numeric, string, character and boolean types onto its corresponding `LiteralType`, and a one-dimensional array of any of these onto an array of the corresponding element type. A CLR type with no entry in this map, including any pointer type, or a nested array, cannot be used as a bound parameter or return type, and scanning fails.
+The bound parameters and return type of a method are ordinary CLR types, such as `int` or `string`, but the Type Checker, Runtime and Analysis all work in terms of `TopsyTurvyType` values, described on the [Type System](./type-system.md#types) page.  `ClrTypeMap` is the single place this conversion happens, mapping each of the CLR numeric, string, character and boolean types onto a `ScalarType`, and a one-dimensional array of any of these onto an `ArrayType` of it.  A CLR type with no entry in this map, including any pointer type or a nested array, cannot be used as a bound parameter or return type, and scanning fails.
 
 ### Function Descriptions
 
@@ -107,7 +107,7 @@ The result of scanning a function is a `BoundFunctionDescriptor`, recording its:
 * Preview Status.
 * Keyword Analogue (if applicaable).
 * Number of host-injected parameters.
-* List of `BoundParameter` values, each carrying a Topsy Turvy-visible name, `LiteralType`, and the underlying CLR type used for marshalling.
+* List of `BoundParameter` values, each carrying a Topsy Turvy-visible name, a `TopsyTurvyType`, and the underlying CLR type used for marshalling.
 
 This is the one shape every consumer, including the Runtime when invoking a function, the Type Checker when seeding a signature, and Analysis when building hover text, expects.
 

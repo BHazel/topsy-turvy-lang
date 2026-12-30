@@ -11,7 +11,8 @@ namespace BWHazel.TopsyTurvy.Tests.Embedded;
 /// <remarks>
 /// Callback function pointers cannot capture instance state, so captured output is held in a static list
 /// and the import-resolution/input-line results are each held in a static field.  Tests using this class
-/// must call <see cref="Reset"/> before each session under test.
+/// must call <see cref="Reset"/> before each session under test.  Every test class using
+/// this class must also belong to the <c>TestCallbackCapture</c> test collection, so that no two of them run at once.
 /// </remarks>
 internal static unsafe class TestCallbackCapture
 {

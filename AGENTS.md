@@ -167,6 +167,7 @@ These rules apply to all files under `operetta/BWHazel.TopsyTurvy.Tests/`.
   * **Class-level summaries: interpreter**: `{Category} tests for the <see cref="Interpreter"/> class.`
   * **Class-level summaries: parser**: `Tests for {form description} parsed by the <see cref="TopsyTurvyParser"/> class.`
 * **Theory Parameters:** All parameters on a `[Theory]` test method must have a corresponding `<param>` tag in the XML documentation.
+* **Assertions:** Use Shouldly (e.g. `result.ShouldBe(expected)`, `Should.Throw<T>(...)`); do not use xUnit `Assert`.
 * **Arrange / Act / Assert:** Separate each phase with a blank line. Do not put inline `//` comments inside test bodies; if the intent is unclear rewrite the XML summary to be more specific.
 * **Test Stubs and Helpers:** Each stub or helper class lives in its own file, is named with a `Test` prefix, e.g. `TestPrefixingPreProcessor`, and is declared `internal sealed`. Place it in the same subdirectory as the tests that use it.
 * **Superpower Combinators:** Call them directly as delegates using `new TextSpan("input")` from `Superpower.Model`; no direct `PackageReference` to Superpower is required in the test project as it is available transitively via the Parser project reference.
@@ -232,6 +233,10 @@ The skill also covers the visual editor layer (`VisualGraphBuilder`). Every new 
 ### New UtopIR Instruction or Construct
 
 Use the `/implement-utopir-feature` skill as it is the single source of truth for UtopIR's own layer order (`UtopIR.Ast` → `UtopIR.Parser` → `UtopIR.Transformer` → `UtopIR.Analysis` → `UtopIR.Emitters.Cil`), build checkpoints and per-layer constraints.  Do not confuse this with `/implement-topsy-turvy-language-feature` above: that skill covers changes to Topsy Turvy source syntax itself, this one covers changes to the UtopIR instruction set a Topsy Turvy programme lowers to.  A change that adds a new Topsy Turvy operator with no existing UtopIR equivalent needs both skills, in sequence — the language-feature skill first, so the transformer has an AST node and `Operator` value to map from.
+
+### New Type
+
+A new type, or a new scalar kind, reaches the parser, type checker, interpreter, bindings and visual editor.  Use the `/implement-topsy-turvy-language-feature` skill and follow its **Adding a type** table.  Never add a property for an inner type beside a type: the `TopsyTurvyType` holds it.
 
 ### New REPL Command
 

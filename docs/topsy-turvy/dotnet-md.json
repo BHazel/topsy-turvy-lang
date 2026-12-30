@@ -2,6 +2,7 @@
   "assemblies": [
     "../../operetta/BWHazel.TopsyTurvy.Analysis/bin/Debug/net11.0/BWHazel.TopsyTurvy.Analysis.dll",
     "../../operetta/BWHazel.TopsyTurvy.Ast/bin/Debug/net11.0/BWHazel.TopsyTurvy.Ast.dll",
+    "../../operetta/BWHazel.TopsyTurvy.TypeSystem/bin/Debug/net11.0/BWHazel.TopsyTurvy.TypeSystem.dll",
     "../../operetta/BWHazel.TopsyTurvy.LanguageServer/bin/Debug/net11.0/BWHazel.TopsyTurvy.LanguageServer.dll",
     "../../operetta/BWHazel.TopsyTurvy.Parser/bin/Debug/net11.0/BWHazel.TopsyTurvy.Parser.dll",
     "../../operetta/BWHazel.TopsyTurvy.Runtime/bin/Debug/net11.0/BWHazel.TopsyTurvy.Runtime.dll",

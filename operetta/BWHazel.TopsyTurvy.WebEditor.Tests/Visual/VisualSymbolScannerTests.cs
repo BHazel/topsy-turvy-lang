@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -40,7 +41,7 @@ public class VisualSymbolScannerTests
         BlazorDiagram diagram = new();
         TopsyTurvyVisualNodeModel declaration = AddNode(diagram, "n1", "DeclarationNode");
         declaration.SymbolIdentifierNodeName = "count";
-        declaration.NodeLiteralType = LiteralType.Integer;
+        declaration.NodeType = new ScalarType(LiteralType.Integer);
 
         IReadOnlyList<VisualSymbolEntry> symbols = VisualSymbolScanner.Scan(diagram);
 
@@ -50,25 +51,37 @@ public class VisualSymbolScannerTests
     }
 
     /// <summary>
-    /// Tests that an array declaration node type display uses "LITTLE LIST OF" with the element type keyword
-    /// when the element type is set, or a plain fallback when it is not.
+    /// Tests that an array declaration node with an element type is shown as a little list of that type.
     /// </summary>
-    /// <param name="elementType">The element type of the array declaration node.</param>
-    /// <param name="expectedTypeDisplay">The expected type display string.</param>
-    [Theory]
-    [InlineData(LiteralType.Integer, "LITTLE LIST OF PEER")]
-    [InlineData(null, "LITTLE LIST")]
-    public void Scan_WithArrayDeclaration_UsesLittleListOfElementTypeOrPlainFallback(LiteralType? elementType, string expectedTypeDisplay)
+    [Fact]
+    public void Scan_WithArrayDeclarationWithElementType_UsesLittleListOfElementType()
     {
         BlazorDiagram diagram = new();
         TopsyTurvyVisualNodeModel declaration = AddNode(diagram, "n1", "ArrayDeclarationNode");
         declaration.SymbolIdentifierNodeName = "items";
-        declaration.ArrayElementLiteralType = elementType;
+        declaration.NodeType = new ArrayType(new ScalarType(LiteralType.Integer));
 
         IReadOnlyList<VisualSymbolEntry> symbols = VisualSymbolScanner.Scan(diagram);
 
         VisualSymbolEntry entry = symbols.Single(symbol => symbol.Name == "items");
-        entry.TypeDisplay.ShouldBe(expectedTypeDisplay);
+        entry.TypeDisplay.ShouldBe("LITTLE LIST OF PEER");
+    }
+
+    /// <summary>
+    /// Tests that an array declaration node without a chosen element type is shown as a plain little list.
+    /// </summary>
+    [Fact]
+    public void Scan_WithArrayDeclarationWithoutElementType_UsesPlainLittleList()
+    {
+        BlazorDiagram diagram = new();
+        TopsyTurvyVisualNodeModel declaration = AddNode(diagram, "n1", "ArrayDeclarationNode");
+        declaration.SymbolIdentifierNodeName = "items";
+        declaration.NodeType = new ArrayType(new ErrorType());
+
+        IReadOnlyList<VisualSymbolEntry> symbols = VisualSymbolScanner.Scan(diagram);
+
+        VisualSymbolEntry entry = symbols.Single(symbol => symbol.Name == "items");
+        entry.TypeDisplay.ShouldBe("LITTLE LIST");
     }
 
     /// <summary>
@@ -143,7 +156,7 @@ public class VisualSymbolScannerTests
         opener.AddPort(paramPort);
         TopsyTurvyVisualNodeModel term = AddNode(diagram, "n2", "ParameterNode", VisualNodeKind.Parameter);
         term.SymbolIdentifierNodeName = "x";
-        term.NodeLiteralType = LiteralType.Integer;
+        term.NodeType = new ScalarType(LiteralType.Integer);
         TopsyTurvyVisualPortModel termOutPort = new(term, PortAlignment.Right, "Out", VisualPortRole.DataOut);
         term.AddPort(termOutPort);
         diagram.Links.Add(new LinkModel(termOutPort, paramPort));

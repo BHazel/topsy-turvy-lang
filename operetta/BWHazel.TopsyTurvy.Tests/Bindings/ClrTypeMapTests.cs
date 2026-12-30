@@ -1,6 +1,7 @@
 using System;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
+using BWHazel.TopsyTurvy.TypeSystem;
 using Shouldly;
 
 namespace BWHazel.TopsyTurvy.Tests.Bindings;
@@ -75,8 +76,6 @@ public class ClrTypeMapTests
     /// <param name="literalType">The literal type to map.</param>
     [Theory]
     [InlineData(LiteralType.Null)]
-    [InlineData(LiteralType.Array)]
-    [InlineData(LiteralType.Pointer)]
     public void TryGetClrType_WithUnmappedLiteralType_ReturnsFalse(LiteralType literalType)
     {
         bool found = ClrTypeMap.TryGetClrType(literalType, out _);
@@ -85,39 +84,41 @@ public class ClrTypeMapTests
     }
 
     /// <summary>
-    /// Tests that <see cref="ClrTypeMap.TryGetArrayElementLiteralType"/> maps a one-dimensional array type to the
-    /// <see cref="LiteralType"/> of its element.
+    /// Tests that <see cref="ClrTypeMap.TryGetTopsyTurvyType"/> maps a one-dimensional array type to an array of
+    /// its element type.
     /// </summary>
     [Fact]
-    public void TryGetArrayElementLiteralType_WithMappedElementType_ReturnsExpectedElementType()
+    public void TryGetTopsyTurvyType_WithMappedElementType_ReturnsArrayType()
     {
-        bool arrayElementTypeFound = ClrTypeMap.TryGetArrayElementLiteralType(typeof(int[]), out LiteralType elementType);
+        bool found = ClrTypeMap.TryGetTopsyTurvyType(typeof(int[]), out TopsyTurvyType? type);
 
-        arrayElementTypeFound.ShouldBeTrue();
-        elementType.ShouldBe(LiteralType.Integer);
+        found.ShouldBeTrue();
+        type.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
-    /// Tests that <see cref="ClrTypeMap.TryGetArrayElementLiteralType"/> returns <c>false</c> for a non-array type.
+    /// Tests that <see cref="ClrTypeMap.TryGetTopsyTurvyType"/> maps a non-array type to a scalar type.
     /// </summary>
     [Fact]
-    public void TryGetArrayElementLiteralType_WithNonArrayType_ReturnsFalse()
+    public void TryGetTopsyTurvyType_WithNonArrayType_ReturnsScalarType()
     {
-        bool arrayElementTypeFound = ClrTypeMap.TryGetArrayElementLiteralType(typeof(int), out _);
+        bool found = ClrTypeMap.TryGetTopsyTurvyType(typeof(int), out TopsyTurvyType? type);
 
-        arrayElementTypeFound.ShouldBeFalse();
+        found.ShouldBeTrue();
+        type.ShouldBe(new ScalarType(LiteralType.Integer));
     }
 
     /// <summary>
-    /// Tests that <see cref="ClrTypeMap.TryGetArrayElementLiteralType"/> returns <c>false</c> for an array whose
-    /// element type has no <see cref="LiteralType"/> mapping, including a nested array (an array of arrays).
+    /// Tests that <see cref="ClrTypeMap.TryGetTopsyTurvyType"/> returns <c>false</c> for an array whose element
+    /// type has no mapping, including a nested array (an array of arrays).
     /// </summary>
+    /// <param name="clrType">The unmapped CLR type.</param>
     [Theory]
     [InlineData(typeof(object[]))]
     [InlineData(typeof(int[][]))]
-    public void TryGetArrayElementLiteralType_WithUnmappedElementType_ReturnsFalse(Type clrType)
+    public void TryGetTopsyTurvyType_WithUnmappedElementType_ReturnsFalse(Type clrType)
     {
-        bool found = ClrTypeMap.TryGetArrayElementLiteralType(clrType, out _);
+        bool found = ClrTypeMap.TryGetTopsyTurvyType(clrType, out _);
 
         found.ShouldBeFalse();
     }

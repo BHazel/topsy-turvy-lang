@@ -71,14 +71,14 @@ public static class XmlDocumentationMapper
                 .FirstOrDefault(element => element.Attribute("name")?.Value == clrParameterName) ?? throw new XmlDocumentationMappingException(
                     $"No <param> XML documentation entry found for parameter '{clrParameterName}' of '{documentationId}'.");
 
-            parameters[boundParameter.Name] = (LiteralTypeNames.ToDisplayName(boundParameter.Type), Trim(paramElement.Value));
+            parameters[boundParameter.Name] = (boundParameter.Type.DisplayName, Trim(paramElement.Value));
         }
 
         (string Type, string Description)? returnValue = null;
         if (descriptor.ReturnType is not null)
         {
             string? returnsText = member.Element("returns")?.Value;
-            returnValue = (LiteralTypeNames.ToDisplayName(descriptor.ReturnType.Value), Trim(returnsText ?? string.Empty));
+            returnValue = (descriptor.ReturnType.DisplayName, Trim(returnsText ?? string.Empty));
         }
 
         List<(string Name, string Type, string Description)> exceptions = [.. member.Elements("exception")

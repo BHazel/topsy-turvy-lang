@@ -20,6 +20,7 @@ namespace BWHazel.TopsyTurvy.Tests.Embedded.NativeExports;
 /// static helper methods below, so the <c>[Fact]</c> test bodies themselves only ever deal in plain
 /// managed types.
 /// </remarks>
+[Collection(nameof(TestCallbackCapture))]
 public class ToolchainExportsTests
 {
     /// <summary>

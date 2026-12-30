@@ -1,7 +1,9 @@
 using System.Linq;
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
+using BWHazel.TopsyTurvy.TypeSystem;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -74,7 +76,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "compute",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("x", LiteralType.Integer, PlaceholderSpan)],
+            Parameters = [new TypedParameter("x", new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -85,7 +87,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         IsLinked(Port(opener, "Param 1", VisualPortRole.DataIn)).ShouldBeTrue();
         TopsyTurvyVisualNodeModel term = Node(diagram, "ParameterNode");
         term.SymbolIdentifierNodeName.ShouldBe("x");
-        term.NodeLiteralType.ShouldBe(LiteralType.Integer);
+        term.NodeType.ShouldBe(new ScalarType(LiteralType.Integer));
     }
 
     /// <summary>
@@ -98,7 +100,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "sumArray",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("nums", LiteralType.Array, PlaceholderSpan, LiteralType.Integer)],
+            Parameters = [new TypedParameter("nums", new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -106,8 +108,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         BlazorDiagram diagram = Build(WrapInProgram(function));
 
         TopsyTurvyVisualNodeModel term = Node(diagram, "ParameterNode");
-        term.NodeLiteralType.ShouldBe(LiteralType.Array);
-        term.ArrayElementLiteralType.ShouldBe(LiteralType.Integer);
+        term.NodeType.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
@@ -122,8 +123,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "makeArray",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Array,
-            ReturnArrayElementType = LiteralType.Integer,
+            ReturnTypeAnnotation = new ArrayTypeAnnotation() { Element = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Body = [],
             Span = PlaceholderSpan
         };
@@ -132,7 +132,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
 
         TopsyTurvyVisualNodeModel opener = Node(diagram, "FunctionBodyOpener");
         opener.Subtitle.ShouldBe("makeArray → LITTLE LIST OF PEER");
-        opener.ArrayElementLiteralType.ShouldBe(LiteralType.Integer);
+        opener.NodeType.ShouldBe(new ArrayType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
@@ -145,7 +145,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         {
             Name = "increment",
             NameSpan = PlaceholderSpan,
-            Parameters = [new TypedParameter("target", LiteralType.Pointer, PlaceholderSpan, PointeeType: LiteralType.Integer)],
+            Parameters = [new TypedParameter("target", new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan }, PlaceholderSpan)],
             Body = [],
             Span = PlaceholderSpan,
         };
@@ -153,8 +153,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
         BlazorDiagram diagram = Build(WrapInProgram(function));
 
         TopsyTurvyVisualNodeModel term = Node(diagram, "ParameterNode");
-        term.NodeLiteralType.ShouldBe(LiteralType.Pointer);
-        term.PointerPointeeLiteralType.ShouldBe(LiteralType.Integer);
+        term.NodeType.ShouldBe(new PointerType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
@@ -169,8 +168,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "locate",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Pointer,
-            ReturnPointeeType = LiteralType.Integer,
+            ReturnTypeAnnotation = new PointerTypeAnnotation() { Pointee = new ScalarTypeAnnotation() { Kind = LiteralType.Integer, Span = PlaceholderSpan }, Span = PlaceholderSpan },
             Body = [],
             Span = PlaceholderSpan
         };
@@ -179,7 +177,7 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
 
         TopsyTurvyVisualNodeModel opener = Node(diagram, "FunctionBodyOpener");
         opener.Subtitle.ShouldBe("locate → GALLERY PICTURE OF PEER");
-        opener.PointerPointeeLiteralType.ShouldBe(LiteralType.Integer);
+        opener.NodeType.ShouldBe(new PointerType(new ScalarType(LiteralType.Integer)));
     }
 
     /// <summary>
@@ -193,7 +191,11 @@ public class VisualGraphBuilderFunctionTests : VisualGraphBuilderTestBase
             Name = "compute",
             NameSpan = PlaceholderSpan,
             Parameters = [],
-            ReturnType = LiteralType.Integer,
+            ReturnTypeAnnotation = new ScalarTypeAnnotation()
+            {
+                Kind = LiteralType.Integer,
+                Span = PlaceholderSpan
+            },
             Body = [],
             Span = PlaceholderSpan
         };

@@ -252,7 +252,7 @@ internal sealed class DebugConsole
             this.WriteLine($"{scope.Label}:");
             foreach ((string name, TopsyTurvyValue value) in scope.Variables)
             {
-                this.WriteArmouryVariable(name, LiteralTypeNames.ToDisplayName(value.LiteralType), $"{value}");
+                this.WriteArmouryVariable(name, value.DisplayName, $"{value}");
             }
         }
     }

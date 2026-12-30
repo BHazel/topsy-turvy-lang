@@ -1,6 +1,7 @@
-using Blazor.Diagrams;
 using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
 using BWHazel.TopsyTurvy.WebEditor.Visual;
+using Blazor.Diagrams;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -50,7 +51,7 @@ public class VisualGraphBuilderSwitchTests : VisualGraphBuilderTestBase
         BlazorDiagram diagram = Build(WrapInProgram(switchNode));
 
         TopsyTurvyVisualNodeModel header = Node(diagram, "SwitchCaseBranch");
-        header.NodeLiteralType.ShouldBe(expectedType);
+        header.NodeType.ShouldBe(new ScalarType(expectedType));
         header.LiteralValue.ShouldBe(expectedValue);
     }
 

@@ -1,3 +1,5 @@
+using BWHazel.TopsyTurvy.Ast.Types;
+
 namespace BWHazel.TopsyTurvy.Ast;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// This corresponds to the <c>PRAY WELCOME &lt;name&gt; AS A [CONSERVATIVE|LIBERAL] GALLERY PICTURE OF &lt;type&gt; [BEING ...]</c>
 /// pointer declaration statement in Topsy Turvy.  Every pointer declaration consists of the <see cref="Name"/> of the
-/// variable being declared, the declared <see cref="PointeeType"/> of the value the pointer refers to, an optional
+/// variable being declared, the declared <see cref="TypeAnnotation"/> of the pointer, which holds the type of the value referred to, an optional
 /// <see cref="IsConstant"/> flag set by the <c>CONSERVATIVE</c> or <c>LIBERAL</c> mutability modifier and an optional
 /// <see cref="InitialValue"/>.
 /// </para>
@@ -25,7 +27,7 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// <para>
 /// would be represented in the AST as a <see cref="PointerDeclarationNode"/> with:
 /// * The <see cref="Name"/> property set to <c>NumberPointer</c>.
-/// * The <see cref="PointeeType"/> property set to <see cref="LiteralType"/><c>.Integer</c>.
+/// * The <see cref="TypeAnnotation"/> property set to <see cref="PointerTypeAnnotation"/> with a pointee of kind <see cref="LiteralType"/><c>.Integer</c>.
 /// * The <see cref="IsConstant"/> property set to <c>false</c>.
 /// * The <see cref="InitialValue"/> property set to <c>null</c>.
 /// </para>
@@ -36,7 +38,15 @@ namespace BWHazel.TopsyTurvy.Ast;
 /// new PointerDeclarationNode()
 /// {
 ///     Name = "NumberPointer",
-///     PointeeType = LiteralType.Integer,
+///     TypeAnnotation = new()
+///     {
+///         Pointee = new ScalarTypeAnnotation()
+///         {
+///             Kind = LiteralType.Integer,
+///             Span = new() { /* ... */ }
+///         },
+///         Span = new() { /* ... */ }
+///     },
 ///     IsConstant = false,
 ///     InitialValue = null,
 ///     Span = new() { /* ... */ }
@@ -63,9 +73,9 @@ public class PointerDeclarationNode : Statement
     public required SourceSpan NameSpan { get; init; }
 
     /// <summary>
-    /// Gets or initialises the declared type of the value this pointer refers to.
+    /// Gets or initialises the type of the pointer.
     /// </summary>
-    public required LiteralType PointeeType { get; init; }
+    public required PointerTypeAnnotation TypeAnnotation { get; init; }
 
     /// <summary>
     /// Gets or initialises a value indicating whether this pointer declaration is a constant.

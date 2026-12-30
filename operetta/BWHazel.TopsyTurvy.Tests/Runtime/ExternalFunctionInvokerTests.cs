@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Bindings;
 using BWHazel.TopsyTurvy.Runtime;
+using BWHazel.TopsyTurvy.TypeSystem;
 
 namespace BWHazel.TopsyTurvy.Tests.Runtime;
 
@@ -47,7 +48,7 @@ public class ExternalFunctionInvokerTests
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [TopsyTurvyValue.Integer(5)], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Long);
+        result!.ScalarKind.ShouldBe(LiteralType.Long);
         result.RawValue.ShouldBe(5L);
     }
 
@@ -120,12 +121,12 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)], LiteralType.Integer);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.Integer(2), TopsyTurvyValue.Integer(3)], new ScalarType(LiteralType.Integer));
 
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [arrayArgument], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Integer);
+        result!.ScalarKind.ShouldBe(LiteralType.Integer);
         result.RawValue.ShouldBe(6);
     }
 
@@ -139,7 +140,7 @@ public class ExternalFunctionInvokerTests
         ExternalFunctionInvoker invoker = new(this.catalogue);
         BoundFunctionDescriptor descriptor = invoker.Find("TestArraySum")!;
         TestIO io = new([], new Queue<string>());
-        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")], LiteralType.Integer);
+        TopsyTurvyValue arrayArgument = TopsyTurvyValue.Array([TopsyTurvyValue.Integer(1), TopsyTurvyValue.String("nope")], new ScalarType(LiteralType.Integer));
 
         Should.Throw<TopsyTurvyRuntimeException>(() => invoker.Invoke(descriptor, [arrayArgument], io));
     }
@@ -158,7 +159,7 @@ public class ExternalFunctionInvokerTests
         TopsyTurvyValue? result = invoker.Invoke(descriptor, [TopsyTurvyValue.Integer(3)], io);
 
         result.ShouldNotBeNull();
-        result!.LiteralType.ShouldBe(LiteralType.Array);
+        result!.IsArray.ShouldBeTrue();
         List<TopsyTurvyValue> elements = (List<TopsyTurvyValue>)result.RawValue!;
         elements.Count.ShouldBe(3);
         elements[0].RawValue.ShouldBe(1);

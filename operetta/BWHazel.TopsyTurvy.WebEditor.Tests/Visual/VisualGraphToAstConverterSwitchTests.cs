@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.TypeSystem;
+using BWHazel.TopsyTurvy.WebEditor.Visual;
 using Blazor.Diagrams;
 using Blazor.Diagrams.Core.Geometry;
 using Blazor.Diagrams.Core.Models;
-using BWHazel.TopsyTurvy.Ast;
-using BWHazel.TopsyTurvy.WebEditor.Visual;
 
 namespace BWHazel.TopsyTurvy.WebEditor.Tests.Visual;
 
@@ -114,7 +115,7 @@ public class VisualGraphToAstConverterSwitchTests : VisualGraphToAstConverterTes
 
         BlazorDiagram diagram = Build(WrapInProgram(switchNode));
         TopsyTurvyVisualNodeModel header = diagram.Nodes.OfType<TopsyTurvyVisualNodeModel>().Single(node => node.StatementType == "SwitchCaseBranch");
-        header.NodeLiteralType = LiteralType.Integer;
+        header.NodeType = new ScalarType(LiteralType.Integer);
         header.LiteralValue = "42";
 
         ProgramNode reconstructed = Convert(diagram);
@@ -147,7 +148,7 @@ public class VisualGraphToAstConverterSwitchTests : VisualGraphToAstConverterTes
         TopsyTurvyVisualNodeModel newHeader = new("new-case-header", new Point(0, 0), "WHEN ACTING AS", "case 2", VisualNodeKind.Conditional)
         {
             StatementType = "SwitchCaseBranch",
-            NodeLiteralType = LiteralType.Integer,
+            NodeType = new ScalarType(LiteralType.Integer),
             LiteralValue = "2",
         };
         

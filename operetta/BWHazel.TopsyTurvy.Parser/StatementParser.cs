@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BWHazel.TopsyTurvy.Ast;
+using BWHazel.TopsyTurvy.Ast.Types;
 using Superpower;
 using Superpower.Parsers;
-using BWHazel.TopsyTurvy.Ast;
 using static BWHazel.TopsyTurvy.Parser.ParserHelpers;
 
 namespace BWHazel.TopsyTurvy.Parser;
@@ -42,8 +43,8 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// PRAY WELCOME TotalLords AS A PEER
 /// </code>
 /// both would return a <see cref="DeclarationNode"/> and for each example:
-/// * The first would have the variable name <c>LovesickMaidens</c>, a type of <see cref="LiteralType"/><c>.Integer</c>, <see cref="DeclarationNode.IsConstant"/> set to <c>true</c>, and initial value of an integer literal with value 20.
-/// * The second would have the variable name <c>TotalLords</c>, also a type of <see cref="LiteralType"/><c>.Integer</c>, <see cref="DeclarationNode.IsConstant"/> set to <c>false</c> (mutable, the default), and no initial value, thus set to <c>null</c>.
+/// * The first would have the variable name <c>LovesickMaidens</c>, a type which is a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c>, <see cref="DeclarationNode.IsConstant"/> set to <c>true</c>, and initial value of an integer literal with value 20.
+/// * The second would have the variable name <c>TotalLords</c>, also a type which is a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c>, <see cref="DeclarationNode.IsConstant"/> set to <c>false</c> (mutable, the default), and no initial value, thus set to <c>null</c>.
 /// </para>
 /// <para>
 /// ### Assignments
@@ -354,9 +355,8 @@ namespace BWHazel.TopsyTurvy.Parser;
 ///
 /// Each type is parsed by <see cref="ExpressionParser.ParameterOrReturnTypeKeyword"/>, so it may be a scalar type,
 /// an array type (<c>LITTLE LIST OF &lt;type&gt;</c>) or a pointer type (<c>GALLERY PICTURE OF &lt;type&gt;</c>).  The
-/// <see cref="Ast.TypedParameter.Type"/> is then <see cref="LiteralType"/><c>.Array</c> or <see cref="LiteralType"/><c>.Pointer</c>
-/// for the latter 2 cases, with the inner type held in <see cref="Ast.TypedParameter.ArrayElementType"/> or
-/// <see cref="Ast.TypedParameter.PointeeType"/>.  For scalar types both are always <c>null</c>.
+/// <see cref="Ast.TypedParameter.TypeAnnotation"/> is then <see cref="ScalarTypeAnnotation"/>, <see cref="ArrayTypeAnnotation"/> or
+/// <see cref="PointerTypeAnnotation"/> respectively, with the latter 2 holding the inner type.
 /// </para>
 /// <para>
 /// #### Return
@@ -383,8 +383,7 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// * It then matches on the parameter clause using the <c>ParameterList</c> parser.
 /// * It then optionally matches on the <c>TO FIND &lt;type&gt;</c> return-type clause, back-tracking if not matched.
 ///     * The return type is parsed by <see cref="ExpressionParser.ParameterOrReturnTypeKeyword"/>, so like a parameter it may be scalar, an array or a pointer.
-///       An array or pointer return type populates <see cref="FunctionDefinitionNode.ReturnArrayElementType"/> or
-///       <see cref="FunctionDefinitionNode.ReturnPointeeType"/> respectively when not a scalar type.
+///       It populates <see cref="FunctionDefinitionNode.ReturnTypeAnnotation"/>.
 ///     * If no <c>TO FIND</c> clause is matched, the function is void.
 /// * It then matches on zero or more body statements.
 /// * Finally it matches on required whitespace followed by the closing <c>MY DUTY IS DISCHARGED.</c> keyword.
@@ -399,7 +398,7 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// the statement would be matched by the <c>FunctionDefinition</c> parser, returning a <see cref="FunctionDefinitionNode"/> with:
 /// * The function name set to <c>TotalLords</c>.
 /// * The parameters set to a list of two <see cref="Ast.TypedParameter"/> records: <c>Conservatives AS A PEER</c> and <c>Liberals AS A PEER</c>.
-/// * The return type set to <see cref="LiteralType"/><c>.Integer</c>.
+/// * The return type set to a <see cref="ScalarTypeAnnotation"/> of kind <see cref="LiteralType"/><c>.Integer</c>.
 /// * The body containing one return statement.
 /// </para>
 /// <para>
@@ -410,11 +409,9 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// MY DUTY IS DISCHARGED.
 /// </code>
 /// the <see cref="FunctionDefinitionNode"/> would have:
-/// * One <see cref="Ast.TypedParameter"/> named <c>Peers</c> of type <see cref="LiteralType"/><c>.Array</c> with
-///   <see cref="Ast.TypedParameter.ArrayElementType"/> set to <see cref="LiteralType"/><c>.String</c> and
-///   <see cref="Ast.TypedParameter.PointeeType"/> set to <c>null</c>.
-/// * The return type set to <see cref="LiteralType"/><c>.Pointer</c> with
-///   <see cref="FunctionDefinitionNode.ReturnPointeeType"/> set to <see cref="LiteralType"/><c>.Char</c>.
+/// * One <see cref="Ast.TypedParameter"/> named <c>Peers</c> whose type is <see cref="ArrayTypeAnnotation"/> with an element of
+///   kind <see cref="LiteralType"/><c>.String</c>.
+/// * The return type set to <see cref="PointerTypeAnnotation"/> with a pointee of kind <see cref="LiteralType"/><c>.Char</c>.
 /// </para>
 /// <para>
 /// ### Programme Structure
@@ -561,6 +558,7 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// PRAY WELCOME slots AS A LITTLE LIST OF 3 YARN
 /// </code>
 /// both would return an <see cref="ArrayDeclarationNode"/> where:
+/// Each holds its type in an <see cref="ArrayTypeAnnotation"/>.
 /// * The first would have element type <see cref="LiteralType"/><c>.String</c>, no size, and two initial values.
 /// * The second would have element type <see cref="LiteralType"/><c>.String</c>, size 3, and no initial values.
 /// </para>
@@ -615,7 +613,7 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// PRAY WELCOME NumberPointer AS A GALLERY PICTURE OF PEER
 /// </code>
 /// the statement would be matched by the <c>PointerDeclaration</c> parser, returning a
-/// <see cref="PointerDeclarationNode"/> with the type being pointed to of <see cref="LiteralType"/><c>.Integer</c>, no initial value,
+/// <see cref="PointerDeclarationNode"/> whose <see cref="PointerTypeAnnotation"/> has a pointee of kind <see cref="LiteralType"/><c>.Integer</c>, no initial value,
 /// and <see cref="PointerDeclarationNode.IsConstant"/> set to <c>false</c>.
 /// </para>
 /// <para>
@@ -754,20 +752,22 @@ public static class StatementParser
              .Or(Lexer.Keyword("LIBERAL")
              .Try()))
              .OptionalOrDefault(null!)
-         from littleListOfKeyword in Ws(Lexer.Keyword("LITTLE LIST OF"))
+         from typeStartOffset in Ws(CurrentOffset)
+         from littleListOfKeyword in Lexer.Keyword("LITTLE LIST OF")
          from sizeAndType in
             (from noSizeType in Ws(ExpressionParser.TypeKeyword) select ((Expression?)null, Type: noSizeType))
                 .Try()
                 .Or(from sizeExpression in Ws(ExpressionParser.Expression)
                     from typeAfterSize in Ws(ExpressionParser.TypeKeyword)
                     select ((Expression?)sizeExpression, Type: typeAfterSize))
+         from typeEndOffset in CurrentOffset
          from initialValues in ArrayInitialiser
          from endOffset in CurrentOffset
          select (Statement)new ArrayDeclarationNode()
          {
              Name = variableName,
              NameSpan = BuildSpan(nameStartOffset, nameEndOffset),
-             ElementType = sizeAndType.Type,
+             TypeAnnotation = new ArrayTypeAnnotation() { Element = sizeAndType.Type, Span = BuildSpan(typeStartOffset, typeEndOffset) },
              SizeExpression = sizeAndType.Item1,
              IsConstant = mutabilityModifier == "CONSERVATIVE",
              InitialValues = initialValues ?? [],
@@ -821,8 +821,10 @@ public static class StatementParser
              .Or(Lexer.Keyword("LIBERAL")
              .Try()))
              .OptionalOrDefault(null!)
-         from galleryPictureOfKeyword in Ws(Lexer.Keyword("GALLERY PICTURE OF"))
+         from typeStartOffset in Ws(CurrentOffset)
+         from galleryPictureOfKeyword in Lexer.Keyword("GALLERY PICTURE OF")
          from pointeeType in Ws(ExpressionParser.TypeKeyword)
+         from typeEndOffset in CurrentOffset
          from initialValue in Ws(Lexer.Keyword("BEING")
              .IgnoreThen(Ws(ExpressionParser.Expression)))
              .Try()
@@ -832,7 +834,7 @@ public static class StatementParser
          {
              Name = variableName,
              NameSpan = BuildSpan(nameStartOffset, nameEndOffset),
-             PointeeType = pointeeType,
+             TypeAnnotation = new PointerTypeAnnotation() { Pointee = pointeeType, Span = BuildSpan(typeStartOffset, typeEndOffset) },
              IsConstant = mutabilityModifier == "CONSERVATIVE",
              InitialValue = initialValue,
              Span = BuildSpan(startOffset, endOffset)
@@ -887,7 +889,7 @@ public static class StatementParser
         {
             Name = variableName,
             NameSpan = BuildSpan(nameStartOffset, nameEndOffset),
-            Type = variableType,
+            TypeAnnotation = variableType,
             IsConstant = mutabilityModifier == "CONSERVATIVE",
             InitialValue = initialValue,
             Span = BuildSpan(startOffset, endOffset)
@@ -1170,13 +1172,13 @@ public static class StatementParser
              from parameterEnd in CurrentOffset
              from parameterAsAKeyword in Ws(Lexer.Keyword("AS A"))
              from parameterType in Ws(ExpressionParser.ParameterOrReturnTypeKeyword)
-             select new TypedParameter(parameter, parameterType.Type, BuildSpan(parameterStart, parameterEnd), parameterType.ElementType, parameterType.PointeeType)
+             select new TypedParameter(parameter, parameterType, BuildSpan(parameterStart, parameterEnd))
          )
          .Try()
          .Many()
          select new List<TypedParameter>(remainingParameters.Length + 1)
          {
-            new TypedParameter(firstParameter, firstParameterType.Type, BuildSpan(firstParameterStart, firstParameterEnd), firstParameterType.ElementType, firstParameterType.PointeeType)
+            new TypedParameter(firstParameter, firstParameterType, BuildSpan(firstParameterStart, firstParameterEnd))
          }
          .Concat(remainingParameters)
          .ToList())
@@ -1248,7 +1250,7 @@ public static class StatementParser
         from nameEndOffset in CurrentOffset
         from parameters in ParameterList
         from returnTypeAnnotation in Ws(Lexer.Keyword("TO FIND").IgnoreThen(Ws(ExpressionParser.ParameterOrReturnTypeKeyword)))
-            .Select(annotation => ((LiteralType Type, LiteralType? ElementType, LiteralType? PointeeType)?)annotation)
+            .Select(annotation => (TypeAnnotation?)annotation)
             .Try()
             .OptionalOrDefault(null)
         from body in WsMany(Parse.Ref(() => Statement!))
@@ -1260,9 +1262,7 @@ public static class StatementParser
             Name = functionName,
             NameSpan = BuildSpan(nameStartOffset, nameEndOffset),
             Parameters = [.. parameters],
-            ReturnType = returnTypeAnnotation?.Type,
-            ReturnArrayElementType = returnTypeAnnotation?.ElementType,
-            ReturnPointeeType = returnTypeAnnotation?.PointeeType,
+            ReturnTypeAnnotation = returnTypeAnnotation,
             Body = [.. body],
             Span = BuildSpan(startOffset, endOffset)
         };
