@@ -221,24 +221,12 @@ public class DocumentStateManager
     /// of a fully-qualified <c>SUMMON</c> target.
     /// </remarks>
     /// <returns>Function <see cref="SymbolInfo"/> records from every open document whose namespace path matches.</returns>
-    public IEnumerable<SymbolInfo> GetFunctionsInNamespace(IReadOnlyList<string> namespacePath)
-    {
-        foreach ((_, DocumentState state) in this.AllDocuments())
-        {
-            if (state.SymbolTable is null || !NamespacePathsEqual(state.NamespacePath, namespacePath))
-            {
-                continue;
-            }
-
-            foreach (SymbolInfo symbol in state.SymbolTable.AllSymbols())
-            {
-                if (symbol.Kind == SymbolKind.Function)
-                {
-                    yield return symbol;
-                }
-            }
-        }
-    }
+    public IEnumerable<SymbolInfo> GetFunctionsInNamespace(IReadOnlyList<string> namespacePath) =>
+        this.AllDocuments()
+            .SelectMany(document => document.State.SymbolTable?.GetFunctionsInNamespace(
+                namespacePath,
+                NamespacePathsEqual(document.State.NamespacePath, namespacePath)) ?? [])
+            .DistinctBy(symbol => symbol.IsExternal ? symbol.Name : (object)symbol);
 
     /// <summary>
     /// Compares two namespace paths segment-by-segment, case-insensitively.

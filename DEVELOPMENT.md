@@ -7,11 +7,11 @@ This file describes the current state of the code. It is not a changelog: git hi
     * `WITH THE GREATEST RESPECT,` opens a statement block. `MODIFIED RAPTURE, <name>` and `DONT GO,` are each optional, but at least one is required. `WITH GRATITUDE` is retired.
     * A return, break or continue leaving a `DONT GO,` block is a type error. `DONT` and `GO` are reserved words.
     * Only Topsy Turvy changed. UtopIR does not lower it yet (see §4).
-    * Also fixed: the caught value now has hover, completion and go to definition; LSP completion no longer lists a function once per open document; namespace hover and completion list only functions of that namespace; LSP completion offers functions after `*`.
+    * Also fixed: the caught value now has hover, completion and go to definition (completion also while its block is unfinished, by scanning the text); LSP completion no longer lists a function once per open document; namespace hover and completion list only functions of that namespace; LSP completion offers functions after `*`.
     * Not checked by hand in the running editors: those four fixes, and removing both clause branches in the visual editor.
 * **Specification Versions:** Topsy Turvy 0.10.0 (`specifications/TopsyTurvy.md`, the grammar source of truth). UtopIR 0.0.1-preview5 (the header of `specifications/UtopIR.md` still says preview4).
 * **File Extension:** `.topsy`
-* **Baseline:** `dotnet build operetta/BWHazel.TopsyTurvy.slnx -warnaserror` gives 0 warnings and 0 errors. Tests passing: `Tests` 1497, `UtopIR.Tests` 528, `WebEditor.Tests` 248, `Cli.E2ETests` 142, `UtopIR.E2ETests` 35, `WebEditor.E2ETests` 11.
+* **Baseline:** `dotnet build operetta/BWHazel.TopsyTurvy.slnx -warnaserror` gives 0 warnings and 0 errors. Tests passing: `Tests` 1504, `UtopIR.Tests` 528, `WebEditor.Tests` 248, `Cli.E2ETests` 142, `UtopIR.E2ETests` 35, `WebEditor.E2ETests` 11.
 
 ---
 
@@ -327,7 +327,7 @@ A new session must know these before touching the relevant code.
 | `TextDocumentSyncHandler` | `didOpen`/`didChange`/`didSave`/`didClose`. Calls `TryParse`, publishes diagnostics, updates `DocumentStateManager`. |
 | `HoverHandler` | Markdown tooltip for variables, functions, and parameters. |
 | `DefinitionHandler` | Go-to-definition using `DefinitionLine` recovered from source scan. |
-| `CompletionHandler` | Symbols and keywords, with server-side phrase filtering for multi-word keywords. Functions are de-duplicated by name across open documents. `*` is a trigger character and offers that namespace's functions and sub-namespaces, including mid-line. Known edge case: variable names that are keyword prefixes may trigger false keyword-context mode. |
+| `CompletionHandler` | Symbols and keywords, with server-side phrase filtering for multi-word keywords. Functions are de-duplicated by name across open documents. `*` is a trigger character and offers that namespace's functions and sub-namespaces. A `SUMMON` target completes anywhere in a line, in both its long and short forms. Known edge case: variable names that are keyword prefixes may trigger false keyword-context mode. |
 | `SemanticTokensHandler` | Colours variables, parameters, functions by whole-word line scan. Emits the `readonly` modifier for `CONSERVATIVE` constant variables, mapping to the `variable.other.constant` TextMate scope via `semanticTokenScopes` in `package.json`. Excludes symbols whose names contain a space (e.g. `THE PROPS`). |
 | `RenameHandler` | Whole-word case-insensitive rename; skips comments and strings. Single-file only. Excludes multi-word built-ins via space-in-name check (covers `THE PROPS`). |
 | `PrepareRenameHandler` | Pre-validates rename targets; returns placeholder range for input box. Same space-in-name exclusion as `RenameHandler`. |
@@ -381,8 +381,6 @@ A new session must know these before touching the relevant code.
 ### Editors, debugger and apps
 
 **The embedded library offers no function completions while a statement is incomplete**: `TryParse` has no error recovery, so `ToolchainExports.GetCompletions` falls back to keywords while a `SUMMON` is still being typed. It needs parser error recovery or an error-tolerant scan.
-
-**Namespace completion after `WITH DUTY` needs `SUMMON` at the start of the line**: the `*` form also works mid-line.
 
 **Some VS Code snippets produce invalid code**: `loopup` and `loopdown` (a non-`DECREE` `UNTIL` condition and the reserved name `i`), `func` (no `AS A <type>` or `TO FIND`) and `var` (no `BEING`).
 

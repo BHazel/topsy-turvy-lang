@@ -199,4 +199,14 @@ public class SymbolInfo
     /// <c>null</c> when no documentation comment block was found immediately before the symbol declaration.
     /// </remarks>
     public DocumentationComment? Documentation { get; init; }
+
+    /// <summary>
+    /// Gets or initialises a value indicating whether the symbol is an external function rather than one declared in source.
+    /// </summary>
+    public bool IsExternal { get; init; }
+
+    /// <summary>
+    /// Gets or initialises the dot-joined namespace path of an external function, or <c>null</c> if it has none.
+    /// </summary>
+    public string? ExternalNamespace { get; init; }
 }
