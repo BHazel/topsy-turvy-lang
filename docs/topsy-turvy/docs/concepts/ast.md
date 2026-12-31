@@ -49,7 +49,7 @@ The concrete node types, grouped by their base class, are listed below.
 |`ReturnNode`|Return|Returns from a function with or without a value: `AND SO I FIND` / `MY DUTY IS PREMATURELY DISCHARGED.`|
 |`SwitchNode`|Switch|Selects a block based on an expression value: `IN WHICH CAPACITY?` ... `NOTHING COULD BE MORE SATISFACTORY.`|
 |`ThrowNode`|Throw|Raises an exception with a payload expression: `A HIDEOUS CURSE ON`.|
-|`TryCatchNode`|Try-Catch|Wraps an operation, executing a success block or exception block based on the outcome: `WITH THE GREATEST RESPECT,` ... `THAT CONCLUDES THE MATTER.`|
+|`TryCatchNode`|Try-Catch-Finally|Guards a block of statements, with optional catch and finally blocks: `WITH THE GREATEST RESPECT,` ... `THAT CONCLUDES THE MATTER.`|
 
 #### Expressions
 

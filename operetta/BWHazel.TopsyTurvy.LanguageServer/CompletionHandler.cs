@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using BWHazel.TopsyTurvy.Analysis;
+using BWHazel.TopsyTurvy.Ast;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -50,7 +51,7 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
         {
             DocumentSelector = TextDocumentSelector.ForLanguage(LanguageServerConstants.LanguageId),
             ResolveProvider = false,
-            TriggerCharacters = new Container<string>(" ")
+            TriggerCharacters = new Container<string>(" ", "*")
         };
 
     /// <summary>
@@ -65,7 +66,7 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
     /// </para>
     /// * The phrase before the cursor and the last word within it are extracted using <see cref="GetPhraseContext"/>.
     /// * A keyword context is determined: if the phrase is empty or a prefix of any known keyword, keyword candidates are included and filtered to those matching the phrase.
-    /// * If a symbol table is available, symbol items are built from all symbols in the current document and any functions imported from other open documents via <see cref="DocumentStateManager.GetImportedFunctionSymbols"/>.  Symbols are filtered to those whose name starts with the last word typed.
+    /// * If a symbol table is available, symbol items are built from all symbols in the current document and any functions imported from other open documents via <see cref="DocumentStateManager.GetImportedFunctionSymbols"/>, keeping the first of each name, as every document symbol table holds the external functions.  Symbols are filtered to those whose name starts with the last word typed.
     /// * Keyword items are built from <see cref="KeywordData.Keywords"/> and filtered as described above.  The <see cref="CompletionItem"/>.<c>InsertText</c> property is set to the remainder of the keyword after the already-typed portion.
     /// * The combined list is returned as incomplete, instructing the client to re-request as the user continues typing.
     /// </remarks>
@@ -97,6 +98,14 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
 
             IReadOnlyList<string>? scopedFunctionNamespace = TryGetFunctionNameNamespaceContext(phrase);
 
+            // A short-form target names either a sub-namespace or a function after each separator.
+            (IReadOnlyList<string> Namespace, string Prefix)? shortFormTarget = TryGetShortFormTargetContext(phrase);
+            if (shortFormTarget is not null)
+            {
+                scopedFunctionNamespace = shortFormTarget.Value.Namespace;
+                lastWord = shortFormTarget.Value.Prefix;
+            }
+
             List<CompletionItem> items = [];
             if (scopedFunctionNamespace is not null)
             {
@@ -108,11 +117,21 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
 
                 items.AddRange(scopedFunctionItems);
             }
-            else if (state?.SymbolTable is not null)
+            else if (state is not null)
             {
-                IEnumerable<SymbolInfo> allSymbols = state.SymbolTable.AllSymbols()
+                IEnumerable<SymbolInfo> caughtValues = SourceAnalyser.FindCaughtValueNames(source)
+                    .Select(name => new SymbolInfo()
+                    {
+                        Name = name,
+                        Kind = TopsyTurvySymbolKind.Variable,
+                        TypeDisplayName = Keywords.TypeNames.Yarn
+                    });
+
+                IEnumerable<SymbolInfo> allSymbols = (state.SymbolTable?.AllSymbols() ?? [])
                     .Where(symbol => symbol.Kind != TopsyTurvySymbolKind.Namespace)
-                    .Concat(this.documentStateManager.GetImportedFunctionSymbols(request.TextDocument.Uri));
+                    .Concat(this.documentStateManager.GetImportedFunctionSymbols(request.TextDocument.Uri))
+                    .Concat(caughtValues)
+                    .DistinctBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase);
 
                 IEnumerable<CompletionItem> symbolItems = allSymbols
                     .Where(symbol => lastWord.Length == 0
@@ -128,10 +147,15 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
                     || keywordInfo.Keyword.StartsWith(phrase, StringComparison.OrdinalIgnoreCase))
                 .Select(keywordInfo => BuildKeywordItem(keywordInfo, keywordFilterText, insertOffset));
 
-            items.AddRange(keywordItems);
+            if (scopedFunctionNamespace is null)
+            {
+                items.AddRange(keywordItems);
+            }
 
             (IReadOnlyList<string> TypedSegments, string CurrentSegmentPrefix)? namespaceTypingContext =
-                TryGetNamespacePathTypingContext(phrase);
+                shortFormTarget is not null
+                    ? (shortFormTarget.Value.Namespace, shortFormTarget.Value.Prefix)
+                    : TryGetNamespacePathTypingContext(phrase);
             if (namespaceTypingContext is not null)
             {
                 items.AddRange(this.BuildNamespaceSegmentItems(
@@ -195,9 +219,19 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
         };
 
     /// <summary>
-    /// The keywords that introduce a namespace path.
+    /// The keywords which introduce a namespace path at the start of a line.
     /// </summary>
-    private static readonly string[] NamespacePathIntroducers = ["PRAY RECOGNISE", "TOWN", "SUMMON"];
+    private static readonly string[] NamespacePathIntroducers = ["PRAY RECOGNISE", "TOWN"];
+
+    /// <summary>
+    /// Matches the last <c>SUMMON</c> keyword in a phrase.
+    /// </summary>
+    private static readonly Regex SummonKeyword = new(@"(?<![A-Za-z0-9_-])SUMMON(?= |$)", RegexOptions.IgnoreCase | RegexOptions.RightToLeft | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Matches the text after <c>WITH DUTY</c> while only the function name is being typed.
+    /// </summary>
+    private static readonly Regex FunctionNamePrefix = new(@"^\s+[A-Za-z0-9_-]*$", RegexOptions.Compiled);
 
     /// <summary>
     /// Matches the long-form <c>WITH DISTRICT</c> segment separator or the short-form <c>*</c> separator between
@@ -206,11 +240,19 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
     private static readonly Regex NamespaceSegmentSeparator = new(@"\s+WITH\s+DISTRICT\s+|\*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
-    /// Finds the offset within <paramref name="phrase"/> immediately after a namespace path introducer keyword, if
-    /// the phrase starts with one.
+    /// Matches a <c>SUMMON</c> target ending the phrase which contains at least one <c>*</c> separator.
     /// </summary>
+    private static readonly Regex ShortFormTarget = new(@"\bSUMMON\s+(?:(?<segment>[A-Za-z][A-Za-z0-9_-]*)\*)+(?<prefix>[A-Za-z0-9_-]*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Finds the offset within <paramref name="phrase"/> immediately after a namespace path introducer keyword.
+    /// </summary>
+    /// <remarks>
+    /// A <c>SUMMON</c> may appear anywhere in the line, as a call is an expression, whereas the other introducers
+    /// begin a statement.
+    /// </remarks>
     /// <param name="phrase">The trimmed phrase before the cursor.</param>
-    /// <returns>The offset immediately after the introducer keyword, or <c>null</c> if the phrase does not start with one.</returns>
+    /// <returns>The offset immediately after the introducer keyword, or <c>null</c> if there is none.</returns>
     private static int? FindNamespacePathStart(string phrase)
     {
         foreach (string introducer in NamespacePathIntroducers)
@@ -223,7 +265,10 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
             }
         }
 
-        return null;
+        Match summon = SummonKeyword.Match(phrase);
+        return summon.Success
+            ? summon.Index + summon.Length
+            : null;
     }
 
     /// <summary>
@@ -275,13 +320,29 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
 
         string pathText = phrase[pathStart.Value..].TrimStart();
         int withDutyIndex = pathText.IndexOf("WITH DUTY", StringComparison.OrdinalIgnoreCase);
-        if (withDutyIndex < 0)
+        if (withDutyIndex < 0 || !FunctionNamePrefix.IsMatch(pathText[(withDutyIndex + "WITH DUTY".Length)..]))
         {
             return null;
         }
 
         string namespacePart = pathText[..withDutyIndex].Trim();
         return [.. NamespaceSegmentSeparator.Split(namespacePart).Select(segment => segment.Trim()).Where(segment => segment.Length > 0)];
+    }
+
+    /// <summary>
+    /// Determines whether the cursor follows a <c>*</c> separator in a short-form <c>SUMMON</c> target.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the other namespace positions, the <c>SUMMON</c> may appear anywhere in the line, as a call is an expression.
+    /// </remarks>
+    /// <param name="phrase">The trimmed phrase before the cursor.</param>
+    /// <returns>The namespace path before the last separator and the text typed after it, or <c>null</c> if not in this position.</returns>
+    private static (IReadOnlyList<string> Namespace, string Prefix)? TryGetShortFormTargetContext(string phrase)
+    {
+        Match target = ShortFormTarget.Match(phrase);
+        return target.Success
+            ? (target.Groups["segment"].Captures.Select(capture => capture.Value).ToArray(), target.Groups["prefix"].Value)
+            : null;
     }
 
     /// <summary>

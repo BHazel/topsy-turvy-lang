@@ -125,6 +125,7 @@ public class SymbolTable
     /// <param name="parameters">The function parameters, in declaration order.</param>
     /// <param name="returnType">The declared return type, or <c>null</c> for a void function.</param>
     /// <param name="documentation">The mapped documentation comment for the function.</param>
+    /// <param name="externalNamespace">The dot-joined namespace path of the function, or <c>null</c> if it has none.</param>
     /// <returns><c>true</c> if the function was added, or <c>false</c> if some other symbol already occupied this name and was left untouched.</returns>
     /// <remarks>
     /// An external function has no source position of its own, so <see cref="SymbolInfo.DefinitionLine"/> and
@@ -136,7 +137,7 @@ public class SymbolTable
     /// to the overload set and still returns <c>true</c>; only <see cref="TryGetSymbol"/>, which only ever answers
     /// with one symbol per name, keeps whichever was registered first.
     /// </remarks>
-    public bool AddExternalFunction(string name, IReadOnlyList<SymbolParameter> parameters, TopsyTurvyType? returnType, DocumentationComment documentation)
+    public bool AddExternalFunction(string name, IReadOnlyList<SymbolParameter> parameters, TopsyTurvyType? returnType, DocumentationComment documentation, string? externalNamespace = null)
     {
         SymbolInfo symbolInfo = new()
         {
@@ -144,7 +145,9 @@ public class SymbolTable
             Kind = SymbolKind.Function,
             DeclaredType = returnType,
             TypedParameters = parameters,
-            Documentation = documentation
+            Documentation = documentation,
+            IsExternal = true,
+            ExternalNamespace = externalNamespace
         };
 
         AddFunctionOverload(name, symbolInfo, this.functionOverloads);
@@ -158,6 +161,32 @@ public class SymbolTable
 
         this.symbols.TryAdd(name, symbolInfo);
         return true;
+    }
+
+    /// <summary>
+    /// Returns the functions this table holds which belong to a namespace.
+    /// </summary>
+    /// <remarks>
+    /// Functions declared in source belong to the namespace of their document, whereas each external function
+    /// carries its own.
+    /// </remarks>
+    /// <param name="namespacePath">The namespace path to match, ignoring case.</param>
+    /// <param name="documentDeclaresNamespace">Whether the document of this table declares that namespace.</param>
+    /// <returns>The functions in the namespace.</returns>
+    public IEnumerable<SymbolInfo> GetFunctionsInNamespace(IReadOnlyList<string> namespacePath, bool documentDeclaresNamespace)
+    {
+        string qualifiedNamespace = string.Join('.', namespacePath);
+        IEnumerable<SymbolInfo> declared = documentDeclaresNamespace
+            ? this.symbols.Values.Where(symbol => symbol.Kind == SymbolKind.Function && !symbol.IsExternal)
+            : [];
+
+        IEnumerable<SymbolInfo> external = this.functionOverloads.Values
+            .SelectMany(overloads => overloads)
+            .Where(symbol => symbol.IsExternal
+                && string.Equals(symbol.ExternalNamespace, qualifiedNamespace, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase);
+
+        return declared.Concat(external);
     }
 
     /// <summary>
@@ -316,8 +345,10 @@ public class SymbolTable
                 CollectFromStatements(switchNode.DefaultBlock, collectedSymbols, functionOverloads, sourceLines);
                 break;
             case TryCatchNode tryCatch:
-                CollectFromStatements(tryCatch.SuccessBlock, collectedSymbols, functionOverloads, sourceLines);
-                CollectFromStatements(tryCatch.ExceptionBlock, collectedSymbols, functionOverloads, sourceLines);
+                CollectFromStatements(tryCatch.TryBlock, collectedSymbols, functionOverloads, sourceLines);
+                AddCaughtValue(tryCatch, collectedSymbols);
+                CollectFromStatements(tryCatch.CatchBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
+                CollectFromStatements(tryCatch.FinallyBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
                 break;
             case NamespaceDeclarationNode namespaceDeclaration:
                 AddNamespace(namespaceDeclaration, collectedSymbols, sourceLines);
@@ -351,6 +382,33 @@ public class SymbolTable
             DefinitionLine = declaration.NameSpan.Start.Line,
             DefinitionColumn = declaration.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, declaration.NameSpan.Start.Line)
+        };
+    }
+
+    /// <summary>
+    /// Adds the variable bound by a catch clause to the collected symbol information.
+    /// </summary>
+    /// <remarks>
+    /// The variable is declared by the clause itself, so it has no declaration node.  If the name already exists,
+    /// it is not added again.
+    /// </remarks>
+    /// <param name="tryCatch">The try-catch node which may have a catch clause.</param>
+    /// <param name="collectedSymbols">The dictionary to collect symbol information into.</param>
+    private static void AddCaughtValue(TryCatchNode tryCatch, Dictionary<string, SymbolInfo> collectedSymbols)
+    {
+        if (tryCatch.CaughtValueName is null || collectedSymbols.ContainsKey(tryCatch.CaughtValueName))
+        {
+            return;
+        }
+
+        collectedSymbols[tryCatch.CaughtValueName] = new SymbolInfo()
+        {
+            Name = tryCatch.CaughtValueName,
+            Kind = SymbolKind.Variable,
+            TypeDisplayName = Keywords.TypeNames.Yarn,
+            DeclaredType = new ScalarType(LiteralType.String),
+            DefinitionLine = tryCatch.CaughtValueNameSpan?.Start.Line ?? 0,
+            DefinitionColumn = tryCatch.CaughtValueNameSpan?.Start.Column ?? 0
         };
     }
 

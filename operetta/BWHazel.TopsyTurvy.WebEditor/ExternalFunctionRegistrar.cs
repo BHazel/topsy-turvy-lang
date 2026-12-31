@@ -58,7 +58,7 @@ public static class ExternalFunctionRegistrar
             IReadOnlyList<SymbolParameter> parameters = [.. descriptor.Parameters
                 .Select(parameter => new SymbolParameter(parameter.Name, parameter.Type))];
 
-            if (!symbolTable.AddExternalFunction(descriptor.Name, parameters, descriptor.ReturnType, documentation))
+            if (!symbolTable.AddExternalFunction(descriptor.Name, parameters, descriptor.ReturnType, documentation, descriptor.Namespace))
             {
                 shadowedFunctions.Add(descriptor.Name);
             }

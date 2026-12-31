@@ -316,4 +316,155 @@ public class ExternalFunctionTests : LanguageServerTestBase
         string markdown = result.Contents.MarkupContent!.Value;
         markdown.ShouldContain("Greets the given name");
     }
+
+    /// <summary>
+    /// Tests that completion lists an external function once when several documents are open.
+    /// </summary>
+    [Fact]
+    public async Task Completion_WithSeveralOpenDocuments_ListsExternalFunctionOnce()
+    {
+        DocumentStateManager manager = this.CreateManagerWithSource(this.sourceSummoningExternalFunction, this.catalogue);
+        manager.Update("file:///other.topsy", this.sourceSummoningExternalFunction, this.parser.TryParse(this.sourceSummoningExternalFunction), this.catalogue);
+        CompletionHandler handler = new(manager);
+
+        CompletionList result = await handler.Handle(
+            new CompletionParams()
+            {
+                TextDocument = new() { Uri = this.testUri },
+                Position = new(0, 0)
+            },
+            CancellationToken.None);
+
+        result.Items.Where(item => item.Label == "TestPreviewWrite").ShouldHaveSingleItem();
+    }
+
+    /// <summary>
+    /// Tests that a namespace lists its own external functions and none from outside it.
+    /// </summary>
+    [Fact]
+    public void GetFunctionsInNamespace_WithExternalFunctions_ReturnsOnlyThoseInTheNamespace()
+    {
+        BindingCatalogue namespacedCatalogue = BindingCatalogue.Create(
+            typeof(TestExternalFunctionBindingClass),
+            typeof(TestNamespacedBindingClass));
+        string source = "HARK! \"T\"\nTOWN Accounts\nFINALE.";
+        DocumentStateManager manager = this.CreateManagerWithSource(source, namespacedCatalogue);
+
+        manager.GetFunctionsInNamespace(["Accounts"]).ShouldBeEmpty();
+        manager.GetFunctionsInNamespace(["Testing"]).ShouldHaveSingleItem().Name.ShouldBe("TestNamespacedWrite");
+    }
+
+    /// <summary>
+    /// Tests that completion after a short-form separator offers the functions of the namespace.
+    /// </summary>
+    /// <param name="line">The line being typed.</param>
+    [Theory]
+    [InlineData("SUMMON Testing*")]
+    [InlineData("SUMMON Testing*Test")]
+    [InlineData("BEHOLD SUMMON Testing*")]
+    public async Task Completion_AfterShortFormSeparator_OffersNamespaceFunctions(string line)
+    {
+        BindingCatalogue namespacedCatalogue = BindingCatalogue.Create(
+            typeof(TestExternalFunctionBindingClass),
+            typeof(TestNamespacedBindingClass));
+        DocumentStateManager manager = this.CreateManagerWithSource("HARK! \"T\"\nFINALE.", namespacedCatalogue);
+        string typedSource = $"HARK! \"T\"\n{line}\nFINALE.";
+        manager.Update(this.testUri, typedSource, this.parser.TryParse(typedSource), namespacedCatalogue);
+        CompletionHandler handler = new(manager);
+
+        CompletionList result = await handler.Handle(
+            new CompletionParams()
+            {
+                TextDocument = new() { Uri = this.testUri },
+                Position = new(1, line.Length)
+            },
+            CancellationToken.None);
+
+        result.Items.ShouldHaveSingleItem().Label.ShouldBe("TestNamespacedWrite");
+    }
+
+    /// <summary>
+    /// Tests that completion offers the caught value while its block is not yet closed.
+    /// </summary>
+    [Fact]
+    public async Task Completion_InUnclosedCatchBlock_OffersCaughtValue()
+    {
+        string source = "HARK! \"T\"\nWITH THE GREATEST RESPECT,\n  BEHOLD 1\nMODIFIED RAPTURE, Grievance\n  BEHOLD Gri\nFINALE.";
+        DocumentStateManager manager = this.CreateManagerWithSource(source, this.catalogue);
+        CompletionHandler handler = new(manager);
+
+        CompletionList result = await handler.Handle(
+            new CompletionParams()
+            {
+                TextDocument = new() { Uri = this.testUri },
+                Position = new(4, 12)
+            },
+            CancellationToken.None);
+
+        result.Items.ShouldContain(item => item.Label == "Grievance");
+    }
+
+    /// <summary>
+    /// Tests that completion after <c>WITH DUTY</c> offers only the functions of the namespace, wherever the call is in the line.
+    /// </summary>
+    /// <param name="line">The line being typed.</param>
+    [Theory]
+    [InlineData("SUMMON Testing WITH DUTY ")]
+    [InlineData("BEHOLD SUMMON Testing WITH DUTY ")]
+    [InlineData("BEHOLD SUMMON Testing WITH DUTY Test")]
+    public async Task Completion_AfterWithDuty_OffersNamespaceFunctions(string line)
+    {
+        CompletionList result = await this.CompleteNamespacedLine(line);
+
+        result.Items.ShouldHaveSingleItem().Label.ShouldBe("TestNamespacedWrite");
+    }
+
+    /// <summary>
+    /// Tests that completion in the arguments of a fully-qualified call is not limited to the namespace.
+    /// </summary>
+    [Fact]
+    public async Task Completion_InArgumentsAfterWithDuty_IsNotLimitedToNamespace()
+    {
+        CompletionList result = await this.CompleteNamespacedLine("BEHOLD SUMMON Testing WITH DUTY TestNamespacedWrite WITH ");
+
+        result.Items.ShouldContain(item => item.Label == "Mabel");
+    }
+
+    /// <summary>
+    /// Tests that completion offers a sub-namespace for a call which does not start the line.
+    /// </summary>
+    [Fact]
+    public async Task Completion_AfterWithDistrictMidLine_OffersSubNamespace()
+    {
+        CompletionList result = await this.CompleteNamespacedLine("BEHOLD SUMMON Accounts WITH DISTRICT ");
+
+        result.Items.ShouldContain(item => item.Label == "Payroll" && item.Kind == CompletionItemKind.Module);
+    }
+
+    /// <summary>
+    /// Requests completion at the end of a line typed into a document which has namespaced functions available.
+    /// </summary>
+    /// <param name="line">The line being typed.</param>
+    /// <returns>The completion list.</returns>
+    private async Task<CompletionList> CompleteNamespacedLine(string line)
+    {
+        BindingCatalogue namespacedCatalogue = BindingCatalogue.Create(
+            typeof(TestExternalFunctionBindingClass),
+            typeof(TestNamespacedBindingClass));
+
+        DocumentStateManager manager = this.CreateManagerWithSource("HARK! \"T\"\nPRAY WELCOME Mabel AS A PEER\nFINALE.", namespacedCatalogue);
+        string otherSource = "HARK! \"O\"\nTOWN Accounts WITH DISTRICT Payroll\nFINALE.";
+        manager.Update("file:///other.topsy", otherSource, this.parser.TryParse(otherSource), namespacedCatalogue);
+        string typedSource = $"HARK! \"T\"\n{line}\nFINALE.";
+        manager.Update(this.testUri, typedSource, this.parser.TryParse(typedSource), namespacedCatalogue);
+
+        CompletionHandler handler = new(manager);
+        return await handler.Handle(
+            new CompletionParams()
+            {
+                TextDocument = new() { Uri = this.testUri },
+                Position = new(1, line.Length)
+            },
+            CancellationToken.None);
+    }
 }

@@ -305,19 +305,28 @@ public sealed class TopsyTurvyCodeGenerator
 
                 break;
             case TryCatchNode tryCatch:
-                generatedCodeBuilder.Append($"{indent}WITH THE GREATEST RESPECT, ");
-                this.WriteExpression(tryCatch.Operation, generatedCodeBuilder);
-                generatedCodeBuilder.AppendLine();
-                generatedCodeBuilder.AppendLine($"{indent}  WITH GRATITUDE");
-                foreach (Statement successBlockStatement in tryCatch.SuccessBlock)
+                generatedCodeBuilder.AppendLine($"{indent}WITH THE GREATEST RESPECT,");
+                foreach (Statement tryBlockStatement in tryCatch.TryBlock)
                 {
-                    this.WriteStatement(successBlockStatement, depth + 2, generatedCodeBuilder);
+                    this.WriteStatement(tryBlockStatement, depth + 1, generatedCodeBuilder);
                 }
 
-                generatedCodeBuilder.AppendLine($"{indent}  MODIFIED RAPTURE, {tryCatch.CaughtValueName}");
-                foreach (Statement exceptionBlockStatement in tryCatch.ExceptionBlock)
+                if (tryCatch.CatchBlock is not null)
                 {
-                    this.WriteStatement(exceptionBlockStatement, depth + 2, generatedCodeBuilder);
+                    generatedCodeBuilder.AppendLine($"{indent}MODIFIED RAPTURE, {tryCatch.CaughtValueName}");
+                    foreach (Statement catchBlockStatement in tryCatch.CatchBlock)
+                    {
+                        this.WriteStatement(catchBlockStatement, depth + 1, generatedCodeBuilder);
+                    }
+                }
+
+                if (tryCatch.FinallyBlock is not null)
+                {
+                    generatedCodeBuilder.AppendLine($"{indent}DONT GO,");
+                    foreach (Statement finallyBlockStatement in tryCatch.FinallyBlock)
+                    {
+                        this.WriteStatement(finallyBlockStatement, depth + 1, generatedCodeBuilder);
+                    }
                 }
 
                 generatedCodeBuilder.AppendLine($"{indent}THAT CONCLUDES THE MATTER.");

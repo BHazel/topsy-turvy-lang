@@ -123,13 +123,13 @@ public class SourceFormatterTests
     }
 
     /// <summary>
-    /// Tests that the <see cref="SourceFormatter.FormatSource"/> method indents a Try/Catch block and applies double indentation for Try and Catch bodies.
+    /// Tests that the <see cref="SourceFormatter.FormatSource"/> method indents the bodies of a try, catch and finally block by one level.
     /// </summary>
     [Fact]
     public void FormatSource_WithTryCatchBlock_IndentsCorrectly()
     {
-        string input = "HARK! \"Test\"\nWITH THE GREATEST RESPECT,\nBEHOLD \"try\"\nWITH GRATITUDE\nBEHOLD \"success\"\nMODIFIED RAPTURE\nBEHOLD \"error\"\nTHAT CONCLUDES THE MATTER.\nFINALE.";
-        string expected = "HARK! \"Test\"\nWITH THE GREATEST RESPECT,\n  BEHOLD \"try\"\nWITH GRATITUDE\n  BEHOLD \"success\"\nMODIFIED RAPTURE\n  BEHOLD \"error\"\nTHAT CONCLUDES THE MATTER.\nFINALE.";
+        string input = "HARK! \"Test\"\nWITH THE GREATEST RESPECT,\nBEHOLD \"try\"\nMODIFIED RAPTURE, err\nBEHOLD \"error\"\nDONT GO,\nBEHOLD \"finally\"\nTHAT CONCLUDES THE MATTER.\nFINALE.";
+        string expected = "HARK! \"Test\"\nWITH THE GREATEST RESPECT,\n  BEHOLD \"try\"\nMODIFIED RAPTURE, err\n  BEHOLD \"error\"\nDONT GO,\n  BEHOLD \"finally\"\nTHAT CONCLUDES THE MATTER.\nFINALE.";
 
         SourceFormatter.FormatSource(input).ShouldBe(expected);
     }

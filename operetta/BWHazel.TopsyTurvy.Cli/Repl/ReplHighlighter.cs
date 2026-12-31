@@ -61,6 +61,7 @@ public static class ReplHighlighter
             ("THE TERM EXPIRES.",                       "deepskyblue1"),
             ("WITH THE GREATEST RESPECT,",              "deepskyblue1"),
             ("MODIFIED RAPTURE",                        "deepskyblue1"),
+            ("DONT GO,",                                "deepskyblue1"),
             ("ALTERED CIRCUMSTANCES",                   "deepskyblue1"),
             ("UNDER ANY CIRCUMSTANCES",                 "deepskyblue1"),
             ("THAT CONCLUDES THE MATTER.",              "deepskyblue1"),

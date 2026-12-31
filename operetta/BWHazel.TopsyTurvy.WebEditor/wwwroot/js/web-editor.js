@@ -261,7 +261,7 @@ Object.assign(window.topsyTurvy, {
     registerSymbolCompletionProvider(dotNetRef) {
         monaco.languages.registerCompletionItemProvider('topsy-turvy', {
             async provideCompletionItems(model, position) {
-                const symbols = await dotNetRef.invokeMethodAsync('GetSymbolCompletions');
+                const symbols = await dotNetRef.invokeMethodAsync('GetSymbolCompletions', model.getValue());
                 if (!symbols?.length) {
                     return {
                         suggestions: []

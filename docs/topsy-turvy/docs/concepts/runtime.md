@@ -97,8 +97,9 @@ Variables declared with the `CONSERVATIVE` modifier are tracked separately as co
 
 #### Exception Handling
 
-When a `WITH THE GREATEST RESPECT` block catches a thrown value, a named binding must be written immediately after `MODIFIED RAPTURE` separated by a comma, for example `MODIFIED RAPTURE, Grievance`.  The interpreter auto-declares the binding as a `YARN` variable in a nested scope covering the exception block and is inaccessible after `THAT CONCLUDES THE MATTER.`
+The interpreter maps a `TryCatchNode` onto a .NET `try`, `catch` and `finally` block.  Only the exception raised for a thrown value is caught, so runtime errors pass through.  The finally block is run by the .NET `finally` block, which means the signal exceptions used for returns, breaks and continues need no special handling to run it.  Each block executes in its own nested scope, and the caught value is declared in the scope of the catch block.
 
+The type checker rejects a return, break or continue which would leave a finally block.
 
 #### Truthiness & Casting
 

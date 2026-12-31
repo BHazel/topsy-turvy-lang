@@ -355,11 +355,11 @@ public class TypeCheckerTests
             IT IS MY DUTY TO PERFORM risky UNDER NO OBLIGATION
               A HIDEOUS CURSE ON "oops"
             MY DUTY IS DISCHARGED.
-            WITH THE GREATEST RESPECT, SUMMON risky WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, err
-                BEHOLD err
+            WITH THE GREATEST RESPECT,
+              SUMMON risky WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, err
+              BEHOLD err
             THAT CONCLUDES THE MATTER.
             FINALE.
             """);
@@ -1708,5 +1708,54 @@ public class TypeCheckerTests
         ProgramNode program = this.parser.Parse(source);
         TopsyTurvyTypeChecker typeChecker = new();
         return typeChecker.Check(program, sourceFileResolver);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an error for a jump which would leave a finally block.
+    /// </summary>
+    /// <param name="jump">The source of the finally block.</param>
+    [Theory]
+    [InlineData("MY DUTY IS PREMATURELY DISCHARGED.")]
+    [InlineData("AND SO I FIND 1")]
+    [InlineData("THAT WILL DO.")]
+    [InlineData("ONCE MORE.")]
+    [InlineData("YEOMAN NAY OTHERWISE,\nTHAT WILL DO.\nUNDER ORDERS.")]
+    public void Check_WithJumpOutOfFinally_ReportsError(string jump)
+    {
+        TypeCheckResult result = this.Check($"""
+            HARK! "Test"
+            BY A LEGAL FICTION
+              WITH THE GREATEST RESPECT,
+                BEHOLD "try"
+              DONT GO,
+                {jump}
+              THAT CONCLUDES THE MATTER.
+            THE TERM EXPIRES.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.ShouldContain(diagnostic => diagnostic.Message.Contains("DONT GO,"));
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method allows a jump which stays within a finally block.
+    /// </summary>
+    [Fact]
+    public void Check_WithLoopInsideFinally_Succeeds()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            WITH THE GREATEST RESPECT,
+              BEHOLD "try"
+            DONT GO,
+              BY A LEGAL FICTION
+                THAT WILL DO.
+              THE TERM EXPIRES.
+            THAT CONCLUDES THE MATTER.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeTrue();
     }
 }

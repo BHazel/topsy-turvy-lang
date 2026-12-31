@@ -852,28 +852,14 @@
     /// </summary>
     /// <param name="namespacePath">The namespace path to match against.</param>
     /// <returns>The matching function symbols.</returns>
-    private IEnumerable<SymbolInfo> GetFunctionsInNamespace(IReadOnlyList<string> namespacePath)
-    {
-        foreach (SymbolTable table in this.symbolTables.Values)
-        {
-            bool declaresNamespace = table.AllSymbols().Any(symbol =>
-                symbol.Kind == SymbolKind.Namespace &&
-                NamespacePathsEqual(symbol.Name.Split('*'), namespacePath));
-
-            if (!declaresNamespace)
-            {
-                continue;
-            }
-
-            foreach (SymbolInfo symbol in table.AllSymbols())
-            {
-                if (symbol.Kind == SymbolKind.Function)
-                {
-                    yield return symbol;
-                }
-            }
-        }
-    }
+    private IEnumerable<SymbolInfo> GetFunctionsInNamespace(IReadOnlyList<string> namespacePath) =>
+        this.symbolTables.Values
+            .SelectMany(table => table.GetFunctionsInNamespace(
+                namespacePath,
+                table.AllSymbols().Any(symbol =>
+                    symbol.Kind == SymbolKind.Namespace &&
+                    NamespacePathsEqual(symbol.Name.Split('*'), namespacePath))))
+            .DistinctBy(symbol => symbol.IsExternal ? symbol.Name : (object)symbol);
 
     /// <summary>
     /// Compares two namespace paths segment-by-segment, case-insensitively.
@@ -905,19 +891,24 @@
     /// <remarks>
     /// <c>JUST SO</c> is excluded as its name contains a space and cannot be inserted as a normal identifier completion.
     /// </remarks>
+    /// <param name="source">The current editor text, which need not parse.</param>
     /// <returns>
     /// A list of objects with name and symbol kind.
     /// </returns>
     [JSInvokable]
-    public IReadOnlyList<object> GetSymbolCompletions()
+    public IReadOnlyList<object> GetSymbolCompletions(string source)
     {
-        if (this.symbolTables.Count == 0)
-        {
-            return [];
-        }
+        IEnumerable<SymbolInfo> caughtValues = SourceAnalyser.FindCaughtValueNames(source)
+            .Select(static name => new SymbolInfo()
+            {
+                Name = name,
+                Kind = SymbolKind.Variable,
+                TypeDisplayName = Keywords.TypeNames.Yarn
+            });
 
         return this.symbolTables.Values
             .SelectMany(table => table.AllSymbols())
+            .Concat(caughtValues)
             .GroupBy(info => info.Name, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .Where(info => !info.Name.Equals("JUST SO", StringComparison.OrdinalIgnoreCase))

@@ -17,9 +17,8 @@ public class VisualGraphBuilderExceptionTests : VisualGraphBuilderTestBase
     {
         TryCatchNode tryCatch = new()
         {
-            Operation = IntegerLiteral(1),
-            SuccessBlock = [],
-            ExceptionBlock = [],
+            TryBlock = [],
+            CatchBlock = [],
             CaughtValueName = "err",
             Span = PlaceholderSpan,
         };
@@ -30,27 +29,29 @@ public class VisualGraphBuilderExceptionTests : VisualGraphBuilderTestBase
     }
 
     /// <summary>
-    /// Tests that a try-catch creates Success and Error Branch Out ports, each with the correct header title.
+    /// Tests that a try-catch creates a Branch Out port and header for each clause.
     /// </summary>
     [Fact]
-    public void Build_WithTryCatch_CreatesSuccessAndErrorBranchesWithHeaders()
+    public void Build_WithTryCatch_CreatesBranchesWithHeaders()
     {
         TryCatchNode tryCatch = new()
         {
-            Operation = IntegerLiteral(1),
-            SuccessBlock = [],
-            ExceptionBlock = [],
+            TryBlock = [],
+            CatchBlock = [],
             CaughtValueName = "err",
+            FinallyBlock = [],
             Span = PlaceholderSpan,
         };
 
         BlazorDiagram diagram = Build(WrapInProgram(tryCatch));
 
         TopsyTurvyVisualNodeModel opener = Node(diagram, "TryCatchOpener");
-        Port(opener, "Success", VisualPortRole.BranchOut).ShouldNotBeNull();
-        Port(opener, "Error", VisualPortRole.BranchOut).ShouldNotBeNull();
-        Node(diagram, "TryCatchSuccessBranch").Title.ShouldBe("WITH GRATITUDE");
-        Node(diagram, "TryCatchErrorBranch").Title.ShouldBe("MODIFIED RAPTURE,");
+        Port(opener, "Try", VisualPortRole.BranchOut).ShouldNotBeNull();
+        Port(opener, "Catch", VisualPortRole.BranchOut).ShouldNotBeNull();
+        Port(opener, "Finally", VisualPortRole.BranchOut).ShouldNotBeNull();
+        Node(diagram, "TryCatchTryBranch").Title.ShouldBe("WITH THE GREATEST RESPECT,");
+        Node(diagram, "TryCatchCatchBranch").Title.ShouldBe("MODIFIED RAPTURE,");
+        Node(diagram, "TryCatchFinallyBranch").Title.ShouldBe("DONT GO,");
     }
 
     /// <summary>

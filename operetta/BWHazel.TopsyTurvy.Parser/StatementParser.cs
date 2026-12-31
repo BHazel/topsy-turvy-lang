@@ -4,6 +4,7 @@ using System.Linq;
 using BWHazel.TopsyTurvy.Ast;
 using BWHazel.TopsyTurvy.Ast.Types;
 using Superpower;
+using Superpower.Model;
 using Superpower.Parsers;
 using static BWHazel.TopsyTurvy.Parser.ParserHelpers;
 
@@ -298,32 +299,29 @@ namespace BWHazel.TopsyTurvy.Parser;
 /// </para>
 /// <para>
 /// ### Exception Handling
-/// The <c>TryCatch</c> parser matches on a try-catch block, returning a <see cref="TryCatchNode"/>:
+/// The <c>TryCatch</c> parser matches on a try, catch and finally block, returning a <see cref="TryCatchNode"/>:
 /// * It first matches on the <c>WITH THE GREATEST RESPECT,</c> keyword.
-/// * It then matches on required whitespace followed by a single expression for the operation to guard.
-/// * It then matches on required whitespace followed by the <c>WITH GRATITUDE</c> keyword to open the success block.
-/// * It then matches on zero or more statements for the success block, executed if the guarded expression succeeds.
-/// * It then matches on required whitespace followed by the <c>MODIFIED RAPTURE,</c> keyword to open the exception block.
-/// * It then matches on required whitespace followed by an identifier for the caught value binding.
-/// * It then matches on zero or more statements for the exception block, executed if the guarded expression throws.
-/// * Finally it matches on required whitespace followed by the closing <c>THAT CONCLUDES THE MATTER.</c> keyword.
+/// * It then matches on zero or more statements for the try block.
+/// * It then optionally matches on the <c>MODIFIED RAPTURE,</c> keyword, an identifier for the caught value
+///   binding and zero or more statements for the catch block.
+/// * It then optionally matches on the <c>DONT GO,</c> keyword and zero or more statements for the finally block.
+/// * Finally it matches on the closing <c>THAT CONCLUDES THE MATTER.</c> keyword.
 ///
-/// It should be noted that only a single expression is guarded rather than a block of statements.
+/// At least one of the two optional clauses must be present.
 /// </para>
 /// <para>
 /// In the following Topsy Turvy example:
 /// <code>
-/// WITH THE GREATEST RESPECT, SUMMON RaffleVerdict WITH "Solicitor" IF YOU PLEASE.
-///     WITH GRATITUDE
-///         BEHOLD "A Blessing!"
-///     MODIFIED RAPTURE, Grievance
-///         BEHOLD WOVEN OF "A Hideous Curse: " AND Grievance IF YOU PLEASE.
+/// WITH THE GREATEST RESPECT,
+///     BEHOLD SUMMON RaffleVerdict WITH "Solicitor" IF YOU PLEASE.
+/// MODIFIED RAPTURE, Grievance
+///     BEHOLD Grievance
+/// DONT GO,
+///     BEHOLD "The raffle is closed."
 /// THAT CONCLUDES THE MATTER.
 /// </code>
 /// the statement would be matched by the <c>TryCatch</c> parser, returning a <see cref="TryCatchNode"/> with:
-/// * The operation set to the function call expression <c>SUMMON RaffleVerdict WITH "Solicitor" IF YOU PLEASE.</c>
-/// * The success block containing one print statement.
-/// * The exception block containing one print statement using the <c>Grievance</c> binding.
+/// * The try block, catch block and finally block each containing one print statement.
 /// * The caught value name set to <c>Grievance</c>.
 /// </para>
 /// <para>
@@ -1114,26 +1112,61 @@ public static class StatementParser
         };
 
     /// <summary>
+    /// Parses the catch clause of an exception-handling block.
+    /// </summary>
+    private static readonly TextParser<(string Name, SourceSpan NameSpan, Statement[] Block)> CatchClause =
+        from _ in Character.EqualTo(',')
+        from caughtName in Ws(
+            from nameStartOffset in CurrentOffset
+            from name in Lexer.Identifier
+            from nameEndOffset in CurrentOffset
+            select (Text: name, Span: BuildSpan(nameStartOffset, nameEndOffset)))
+        from catchBlock in WsMany(Parse.Ref(() => Statement!))
+        select (caughtName.Text, caughtName.Span, catchBlock.ToArray());
+
+    /// <summary>
+    /// Fails at the current position, naming the clauses one of which an exception-handling block requires.
+    /// </summary>
+    private static readonly TextParser<bool> MissingTryCatchClause =
+        input => Result.Empty<bool>(input, ["MODIFIED RAPTURE, or DONT GO,"]);
+
+    /// <summary>
     /// Parses an exception-handling block.
     /// </summary>
+    /// <remarks>
+    /// Only the opening keyword of each optional clause may backtrack, so that an error within a clause is
+    /// reported where it occurs.
+    /// </remarks>
     public static readonly TextParser<Statement> TryCatch =
         from startOffset in CurrentOffset
         from opener in Lexer.Keyword("WITH THE GREATEST RESPECT,")
-        from throwableExpression in Ws(ExpressionParser.Expression)
-        from withGratitudeKeyword in Ws(Lexer.Keyword("WITH GRATITUDE"))
-        from successBlock in WsMany(Parse.Ref(() => Statement!))
-        from modifiedRaptureKeyword in Ws(Lexer.Keyword("MODIFIED RAPTURE"))
-        from _ in Character.EqualTo(',')
-        from caughtName in Ws(Lexer.Identifier)
-        from catchBlock in WsMany(Parse.Ref(() => Statement!))
+        from tryBlock in WsMany(Parse.Ref(() => Statement!))
+        from hasCatch in Ws(Lexer.Keyword("MODIFIED RAPTURE"))
+            .Select(_ => true)
+            .Try()
+            .OptionalOrDefault(false)
+        from catchClause in hasCatch
+            ? CatchClause.Select(clause => ((string Name, SourceSpan NameSpan, Statement[] Block)?)clause)
+            : Parse.Return(((string Name, SourceSpan NameSpan, Statement[] Block)?)null)
+        from hasFinally in Ws(Lexer.Keyword("DONT GO,"))
+            .Select(_ => true)
+            .Try()
+            .OptionalOrDefault(false)
+        from finallyBlock in hasFinally
+            ? WsMany(Parse.Ref(() => Statement!)).Select(statements => (Statement[]?)[.. statements])
+            : Parse.Return((Statement[]?)null)
+        from clauseCheck in hasCatch || hasFinally
+            ? Parse.Return(true)
+            : MissingTryCatchClause
         from closer in Ws(Lexer.Keyword("THAT CONCLUDES THE MATTER.").Named("THAT CONCLUDES THE MATTER. (end of try/catch)"))
         from endOffset in CurrentOffset
         select (Statement)new TryCatchNode()
         {
-            Operation = throwableExpression,
-            SuccessBlock = [.. successBlock],
-            ExceptionBlock = [.. catchBlock],
-            CaughtValueName = caughtName,
+            TryBlock = [.. tryBlock],
+            CatchBlock = catchClause?.Block,
+            CaughtValueName = catchClause?.Name,
+            CaughtValueNameSpan = catchClause?.NameSpan,
+            FinallyBlock = finallyBlock,
             Span = BuildSpan(startOffset, endOffset)
         };
 

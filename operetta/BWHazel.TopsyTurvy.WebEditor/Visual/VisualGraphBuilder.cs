@@ -839,48 +839,59 @@ public sealed class VisualGraphBuilder
     private TopsyTurvyVisualNodeModel CreateTryCatchNode(TryCatchNode node, NodeLayoutContext layout, BlazorDiagram diagram)
     {
         BlazorDiagramsPoint position = layout.NextPrimaryPosition();
-        TopsyTurvyVisualNodeModel openerNode = this.MakeNode(position, "WITH THE GREATEST RESPECT,", $"catch: {node.CaughtValueName}", VisualNodeKind.ErrorHandling);
+        string? subtitle = node.CaughtValueName is null
+            ? null
+            : $"catch: {node.CaughtValueName}";
+
+        TopsyTurvyVisualNodeModel openerNode = this.MakeNode(position, "WITH THE GREATEST RESPECT,", subtitle, VisualNodeKind.ErrorHandling);
         openerNode.StatementType = "TryCatchOpener";
         openerNode.SymbolIdentifierNodeName = node.CaughtValueName;
         openerNode.AddPort(this.MakePort(openerNode, "In", VisualPortRole.FlowIn));
         openerNode.AstNode = node;
 
-        TopsyTurvyVisualPortModel operationPort = this.MakePort(openerNode, "Op", VisualPortRole.DataIn);
-        openerNode.AddPort(operationPort);
-        this.CreateExpressionNode(node.Operation, operationPort, layout, diagram, anchor: position);
+        // Branch Out ports fan out from the opener to explicit branch-keyword header nodes.  All three are always
+        // present so that an absent clause can be wired up later.
+        TopsyTurvyVisualPortModel tryPort = this.MakePort(openerNode, "Try", VisualPortRole.BranchOut);
+        openerNode.AddPort(tryPort);
 
-        // Branch Out ports fan out from the opener to explicit branch-keyword header nodes.
-        TopsyTurvyVisualPortModel successPort = this.MakePort(openerNode, "Success", VisualPortRole.BranchOut);
-        openerNode.AddPort(successPort);
+        TopsyTurvyVisualPortModel catchPort = this.MakePort(openerNode, "Catch", VisualPortRole.BranchOut);
+        openerNode.AddPort(catchPort);
 
-        TopsyTurvyVisualPortModel errorPort = this.MakePort(openerNode, "Error", VisualPortRole.BranchOut);
-        openerNode.AddPort(errorPort);
+        TopsyTurvyVisualPortModel finallyPort = this.MakePort(openerNode, "Finally", VisualPortRole.BranchOut);
+        openerNode.AddPort(finallyPort);
+
+        // Only a clause which is present gets a header node, as the header is what records its presence.
+        List<(TopsyTurvyVisualPortModel Port, IReadOnlyList<Statement> Body, string Title, string? Subtitle, string StatementType)> branches =
+        [
+            (tryPort, node.TryBlock, "WITH THE GREATEST RESPECT,", null, "TryCatchTryBranch")
+        ];
+
+        if (node.CatchBlock is not null)
+        {
+            branches.Add((catchPort, node.CatchBlock, "MODIFIED RAPTURE,", node.CaughtValueName, "TryCatchCatchBranch"));
+        }
+
+        if (node.FinallyBlock is not null)
+        {
+            branches.Add((finallyPort, node.FinallyBlock, "DONT GO,", null, "TryCatchFinallyBranch"));
+        }
 
         // Build branches first so the deepest tail can be measured before placing the closer.
-        // Two branches centred around the opener with success on the left and error on the right.
         List<TopsyTurvyVisualNodeModel> tails = [];
         const double tryCatchSpacing = 660.0;
 
-        // Success branch (index 0 of 2), exception branch (index 1 of 2) centred around the opener.
-        double successX = position.X - tryCatchSpacing / 2.0;
-        tails.Add(this.CreateBranchWithHeader(
-            successPort,
-            node.SuccessBlock,
-            "WITH GRATITUDE",
-            null,
-            VisualNodeKind.ErrorHandling,
-            new NodeLayoutContext(primaryX: successX, secondaryX: successX - 220, startY: position.Y + NodeLayoutContext.RowSpacing), diagram,
-            statementType: "TryCatchSuccessBranch"));
-
-        double errorX = position.X + tryCatchSpacing / 2.0;
-        tails.Add(this.CreateBranchWithHeader(
-            errorPort,
-            node.ExceptionBlock,
-            "MODIFIED RAPTURE,",
-            node.CaughtValueName,
-            VisualNodeKind.ErrorHandling,
-            new NodeLayoutContext(primaryX: errorX, secondaryX: errorX - 220, startY: position.Y + NodeLayoutContext.RowSpacing), diagram,
-            statementType: "TryCatchErrorBranch"));
+        for (int i = 0; i < branches.Count; i++)
+        {
+            double branchX = position.X + (i - (branches.Count - 1) / 2.0) * tryCatchSpacing;
+            tails.Add(this.CreateBranchWithHeader(
+                branches[i].Port,
+                branches[i].Body,
+                branches[i].Title,
+                branches[i].Subtitle,
+                VisualNodeKind.ErrorHandling,
+                new NodeLayoutContext(primaryX: branchX, secondaryX: branchX - 220, startY: position.Y + NodeLayoutContext.RowSpacing), diagram,
+                statementType: branches[i].StatementType));
+        }
 
         double maxTailY = tails.Count > 0
             ? tails.Max(tail => tail.Position.Y)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace BWHazel.TopsyTurvy.Analysis;
@@ -20,6 +21,10 @@ public static class SourceAnalyser
 
     private static readonly Regex LineCommentPattern =
         new(@"ASIDE:.*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex CatchClausePattern = new(
+        @"^[ \t]*MODIFIED[ \t]+RAPTURE,[ \t]*(?<name>\p{L}[\p{L}\p{Nd}_-]*)",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
     /// <summary>
     /// Returns absolute character offset ranges that must be excluded from source scanning.
@@ -91,6 +96,31 @@ public static class SourceAnalyser
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Finds the names bound by catch clauses in source text which need not parse.
+    /// </summary>
+    /// <remarks>
+    /// A block which is still being typed has no syntax tree, so its caught value can only be found in the text.
+    /// Clauses within comments are ignored.
+    /// </remarks>
+    /// <param name="source">The source text to scan.</param>
+    /// <returns>The distinct names, in order of appearance.</returns>
+    public static IReadOnlyList<string> FindCaughtValueNames(string source)
+    {
+        List<(int Start, int End)> skipRanges = FindSkipRanges(source);
+        List<string> names = [];
+        foreach (Match match in CatchClausePattern.Matches(source))
+        {
+            string name = match.Groups["name"].Value;
+            if (!IsInSkipRange(match.Index, skipRanges) && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(name);
+            }
+        }
+
+        return names;
     }
 
     /// <summary>

@@ -88,11 +88,11 @@ public class TopsyTurvyInterpreterAssertTests : TopsyTurvyInterpreterTestBase
             IT IS MY DUTY TO PERFORM fail_assert UNDER NO OBLIGATION
               THE LAW IS NAY THAT "Assert fired"
             MY DUTY IS DISCHARGED.
-            WITH THE GREATEST RESPECT, SUMMON fail_assert WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                result IS APPOINTED "no error"
-              MODIFIED RAPTURE, ErrMsg
-                result IS APPOINTED ErrMsg
+            WITH THE GREATEST RESPECT,
+              SUMMON fail_assert WITH NOTHING IF YOU PLEASE.
+              result IS APPOINTED "no error"
+            MODIFIED RAPTURE, ErrMsg
+              result IS APPOINTED ErrMsg
             THAT CONCLUDES THE MATTER.
             BEHOLD result
             FINALE.

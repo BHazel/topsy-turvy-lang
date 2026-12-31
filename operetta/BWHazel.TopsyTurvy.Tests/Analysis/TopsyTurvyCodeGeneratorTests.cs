@@ -267,11 +267,11 @@ public class TopsyTurvyCodeGeneratorTests
             IT IS MY DUTY TO PERFORM riskyOp UNDER NO OBLIGATION
               A HIDEOUS CURSE ON "fail"
             MY DUTY IS DISCHARGED.
-            WITH THE GREATEST RESPECT, SUMMON riskyOp WITH NOTHING IF YOU PLEASE.
-              WITH GRATITUDE
-                BEHOLD "ok"
-              MODIFIED RAPTURE, err
-                BEHOLD err
+            WITH THE GREATEST RESPECT,
+              SUMMON riskyOp WITH NOTHING IF YOU PLEASE.
+              BEHOLD "ok"
+            MODIFIED RAPTURE, err
+              BEHOLD err
             THAT CONCLUDES THE MATTER.
             FINALE.
             """;
@@ -281,8 +281,8 @@ public class TopsyTurvyCodeGeneratorTests
         ParseResult result = this.parser.TryParse(generatedCode);
         result.Diagnostics.ShouldBeEmpty();
         TryCatchNode tryCatch = result.Program!.Statements.OfType<TryCatchNode>().First();
-        tryCatch.SuccessBlock.Count.ShouldBe(1);
-        tryCatch.ExceptionBlock.Count.ShouldBe(1);
+        tryCatch.TryBlock.Count.ShouldBe(2);
+        tryCatch.CatchBlock!.Count.ShouldBe(1);
         tryCatch.CaughtValueName.ShouldBe("err");
     }
 
@@ -1551,4 +1551,51 @@ public class TopsyTurvyCodeGeneratorTests
     private static SourceSpan PlaceholderSpan => new(
         new(0, 0),
         new(0, 0));
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyCodeGenerator.Generate"/> method preserves which clauses of a try-catch block are present.
+    /// </summary>
+    /// <param name="clauses">The source of the optional clauses.</param>
+    /// <param name="hasCatch">Whether a catch clause is expected.</param>
+    /// <param name="hasFinally">Whether a finally clause is expected.</param>
+    [Theory]
+    [InlineData("MODIFIED RAPTURE, err\n  BEHOLD err", true, false)]
+    [InlineData("MODIFIED RAPTURE, err", true, false)]
+    [InlineData("DONT GO,\n  BEHOLD \"done\"", false, true)]
+    [InlineData("DONT GO,", false, true)]
+    public void Generate_TryCatchOptionalClauses_RoundTrips(string clauses, bool hasCatch, bool hasFinally)
+    {
+        string source = $"HARK! \"T\"\nWITH THE GREATEST RESPECT,\n  BEHOLD \"try\"\n{clauses}\nTHAT CONCLUDES THE MATTER.\nFINALE.";
+
+        string generatedCode = this.GenerateFromSource(source);
+
+        ParseResult result = this.parser.TryParse(generatedCode);
+        result.Diagnostics.ShouldBeEmpty();
+        TryCatchNode tryCatch = result.Program!.Statements.OfType<TryCatchNode>().Single();
+        (tryCatch.CatchBlock is not null).ShouldBe(hasCatch);
+        (tryCatch.FinallyBlock is not null).ShouldBe(hasFinally);
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyCodeGenerator.Generate"/> method writes the try-catch keywords at the depth of the block and each body one level deeper.
+    /// </summary>
+    [Fact]
+    public void Generate_TryCatch_IndentsBodiesByOneLevel()
+    {
+        string source = """
+            HARK! "T"
+            WITH THE GREATEST RESPECT,
+              BEHOLD "try"
+            MODIFIED RAPTURE, err
+              BEHOLD err
+            DONT GO,
+              BEHOLD "finally"
+            THAT CONCLUDES THE MATTER.
+            FINALE.
+            """;
+
+        string generatedCode = this.GenerateFromSource(source);
+
+        generatedCode.ReplaceLineEndings("\n").ShouldContain("WITH THE GREATEST RESPECT,\n  BEHOLD \"try\"\nMODIFIED RAPTURE, err\n  BEHOLD err\nDONT GO,\n  BEHOLD \"finally\"\nTHAT CONCLUDES THE MATTER.");
+    }
 }

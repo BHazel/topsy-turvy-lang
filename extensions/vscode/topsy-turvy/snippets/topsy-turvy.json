@@ -1,15 +1,16 @@
 {
-  "Try/Catch Block": {
+  "Try/Catch/Finally Block": {
     "prefix": "try",
     "body": [
-      "WITH THE GREATEST RESPECT, ${1:expression}",
-      "\tWITH GRATITUDE",
-      "\t\t${2:-- success --}",
-      "\tMODIFIED RAPTURE, ${3:-- thrown value --}",
-      "\t\t${0:-- exception handling --}",
+      "WITH THE GREATEST RESPECT,",
+      "\t${1:-- try --}",
+      "MODIFIED RAPTURE, ${2:grievance}",
+      "\t${3:-- catch --}",
+      "DONT GO,",
+      "\t${0:-- finally --}",
       "THAT CONCLUDES THE MATTER."
     ],
-    "description": "Try/catch block. Remove ', ${3:...}' from MODIFIED RAPTURE if no caught-value binding is needed."
+    "description": "Try/catch/finally block. Either the MODIFIED RAPTURE or the DONT GO, clause may be removed, but not both."
   },
   "If/Else-If/Else Block": {
     "prefix": "if",
