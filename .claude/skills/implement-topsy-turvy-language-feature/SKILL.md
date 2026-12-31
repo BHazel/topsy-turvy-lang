@@ -268,7 +268,7 @@ If the feature adds a new AST statement or expression node, or renames an existi
 | `ArrayLengthNode` | `RECKONING OF` | `Operator` |
 | `ExpressionCastNode` | `AS IT WERE` (subtitle: `AS A {type}`) | `Operator` |
 | `FunctionCallNode` (SUMMON) | `SUMMON` | `Operator` |
-| branch-entry headers | `QUITE SO.` / `OR, IF NOT,` / `OTHERWISE,` / `WHEN ACTING AS {val}` / `FAILING ALL OF THE ABOVE,` / `MODIFIED RAPTURE,` / `OTHERWISE,` (guard) | matches parent kind |
+| branch-entry headers | `QUITE SO.` / `OR, IF NOT,` / `OTHERWISE,` / `WHEN ACTING AS {val}` / `FAILING ALL OF THE ABOVE,` / `MODIFIED RAPTURE,` / `DONT GO,` / `WITH THE GREATEST RESPECT,` (try) / `OTHERWISE,` (guard) | matches parent kind |
 
 ### 3k. Visual editor supporting files
 
@@ -278,7 +278,7 @@ Four additional files in `WebEditor/Visual/` must be kept in sync with `VisualGr
 - Add a `case` in `ReconstructSingleStatement` (for non-block nodes) or `ReconstructBlock` (for block openers), naming the new `StatementType` string.
 - Add a corresponding `Reconstruct*Factory` method that builds the AST node from visual node properties and DataIn port links, following the pattern of the existing factory methods.
 - If the new node has branch bodies (BranchOut ports), update `WalkBranchBody` callers or add new branch label constants to match the port labels used in `VisualGraphBuilder`.
-- If the new node introduces a new branch-entry header node (`statementType` ending in `Branch`, e.g. `"TryCatchSuccessBranch"`), add that string to the `is "..." or "..."` skip list in `WalkFlowStatements` so header artefact nodes are never reconstructed as statements.
+- If the new node introduces a new branch-entry header node (`statementType` ending in `Branch`, e.g. `"TryCatchTryBranch"`), add that string to the `is "..." or "..."` skip list in `WalkFlowStatements` so header artefact nodes are never reconstructed as statements.
 
 **`VisualNodeFactory.cs`** — The factory creates visual nodes without an AST input (for the context menu). If a new statement node is added:
 - Add a `case` in the `CreateStatement` switch (for statement nodes) or `CreateExpression` switch (for expression nodes).
