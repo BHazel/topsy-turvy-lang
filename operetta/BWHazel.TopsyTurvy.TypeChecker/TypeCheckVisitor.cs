@@ -834,8 +834,14 @@ internal sealed class TypeCheckVisitor
     /// Checks a guard statement for type correctness.
     /// </summary>
     /// <param name="node">The guard node to check.</param>
-    private void CheckGuard(GuardNode node) =>
+    private void CheckGuard(GuardNode node)
+    {
         this.CheckCondition(node.Condition, "YEOMAN condition");
+
+        this.PushScope();
+        this.CheckStatements(node.ElseBlock);
+        this.PopScope();
+    }
 
     /// <summary>
     /// Checks an assert statement for type correctness.

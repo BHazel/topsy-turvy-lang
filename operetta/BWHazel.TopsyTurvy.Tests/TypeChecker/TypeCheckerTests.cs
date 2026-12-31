@@ -1758,4 +1758,43 @@ public class TypeCheckerTests
 
         result.Success.ShouldBeTrue();
     }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method reports an error within the body of a guard.
+    /// </summary>
+    [Fact]
+    public void Check_WithTypeErrorInGuardBody_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            PRAY WELCOME count AS A PEER BEING 1
+            YEOMAN ALIKE count AND 1
+              OTHERWISE,
+                count IS APPOINTED "one"
+            UNDER ORDERS.
+            FINALE.
+            """);
+
+        result.Success.ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Tests that the <see cref="TopsyTurvyTypeChecker.Check"/> method does not expose a declaration in a guard body outside it.
+    /// </summary>
+    [Fact]
+    public void Check_WithGuardBodyDeclarationUsedOutside_ReportsError()
+    {
+        TypeCheckResult result = this.Check("""
+            HARK! "Test"
+            YEOMAN VERITY
+              OTHERWISE,
+                PRAY WELCOME inner AS A PEER BEING 1
+            UNDER ORDERS.
+            BEHOLD inner
+            FINALE.
+            """);
+
+        result.Success.ShouldBeFalse();
+        result.Diagnostics.ShouldContain(diagnostic => diagnostic.Message.Contains("inner"));
+    }
 }
