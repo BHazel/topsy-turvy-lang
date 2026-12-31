@@ -96,21 +96,21 @@ public class VisualNodeFactoryTests
     }
 
     /// <summary>
-    /// Tests that a try-catch block creates the opener, both branch headers, and the closer,
+    /// Tests that a try-catch block creates the opener, three branch headers, and the closer,
     /// with paired opener and closer IDs and the branch ports pre-linked to their header nodes.
     /// </summary>
     [Fact]
-    public void CreateStatement_TryCatchOpener_CreatesFourNodesWithHeadersPreLinked()
+    public void CreateStatement_TryCatchOpener_CreatesFiveNodesWithHeadersPreLinked()
     {
         BlazorDiagram diagram = new();
 
         IReadOnlyList<TopsyTurvyVisualNodeModel> created = CreateStatement("TryCatchOpener", diagram);
 
-        created.Count.ShouldBe(4);
+        created.Count.ShouldBe(5);
         TopsyTurvyVisualNodeModel opener = created[0];
         opener.StatementType.ShouldBe("TryCatchOpener");
         opener.PairedCloserId.ShouldBe(created[^1].Id);
-        diagram.Links.Count.ShouldBe(2);
+        diagram.Links.Count.ShouldBe(3);
     }
 
     /// <summary>

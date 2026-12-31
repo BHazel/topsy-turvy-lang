@@ -61,8 +61,8 @@ window.topsyTurvy = {
             ["THE LAW IS",                          "assert statement"],
             ["A HIDEOUS CURSE ON",                  "throw"],
             ["WITH THE GREATEST RESPECT,",          "try block"],
-            ["WITH GRATITUDE",                      "success handler"],
             ["MODIFIED RAPTURE",                    "exception handler"],
+            ["DONT GO,",                            "finally block"],
             ["THAT CONCLUDES THE MATTER.",          "end try/catch"],
             ["PRAY ADMIT",                          "import"],
             ["TOWN",                                "namespace declaration"],
@@ -184,8 +184,8 @@ window.topsyTurvy = {
                     'BY A LEGAL FICTION |' +
                     'IT IS MY DUTY TO PERFORM |' +
                     'WITH THE GREATEST RESPECT,|' +
-                    'WITH GRATITUDE|' +
                     'MODIFIED RAPTURE|' +
+                    'DONT GO,|' +
                     'IN WHICH CAPACITY\\?' +
                     ')',
                     'i'
@@ -201,8 +201,8 @@ window.topsyTurvy = {
                     'THAT CONCLUDES THE MATTER\\.|' +
                     'OR, IF NOT,|' +
                     'OTHERWISE,|' +
-                    'WITH GRATITUDE|' +
-                    'MODIFIED RAPTURE' +
+                    'MODIFIED RAPTURE|' +
+                    'DONT GO,' +
                     ')',
                     'i'
                 ),
@@ -259,6 +259,7 @@ window.topsyTurvy = {
                     [/\bTHAT\s+CONCLUDES\s+THE\s+MATTER\./, 'keyword'],
                     [/\bWITHOUT\s+CEREMONY\b/, 'keyword'],
                     [/\bMODIFIED\s+RAPTURE,?/, 'keyword'],
+                    [/\bDONT\s+GO,/, 'keyword'],
                     [/\bIF\s+YOU\s+PLEASE\./, 'keyword'],
                     [/\bONCE\s+MORE\./, 'keyword'],
 
@@ -295,7 +296,6 @@ window.topsyTurvy = {
 
                     // WITH group — longest first to avoid shorter match winning
                     [/\bWITH\s+THE\s+GREATEST\s+RESPECT,/, 'keyword'],
-                    [/\bWITH\s+GRATITUDE\b/, 'keyword'],
                     [/\bWITH\s+NOTHING\b/, 'keyword'],
                     [/\bWITH\s+DISTRICT\b/, 'keyword'],
                     [/\bWITH\s+DUTY\b/, 'keyword'],

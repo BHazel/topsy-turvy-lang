@@ -152,7 +152,7 @@ public sealed class VisualGraphToAstConverter
             // no AST payload and must be skipped; the real body statements follow via their FlowOut.
             if (currentVisualNode.StatementType is
                 "ConditionalTrueBranch" or "ConditionalElseIfBranch" or "ConditionalElseBranch" or
-                "TryCatchSuccessBranch" or "TryCatchErrorBranch" or
+                "TryCatchTryBranch" or "TryCatchCatchBranch" or "TryCatchFinallyBranch" or
                 "SwitchCaseBranch" or "SwitchDefaultBranch" or
                 "GuardElseBranch")
             {
@@ -307,8 +307,9 @@ public sealed class VisualGraphToAstConverter
             "ConditionalTrueBranch" or
             "ConditionalElseIfBranch" or
             "ConditionalElseBranch" or
-            "TryCatchSuccessBranch" or
-            "TryCatchErrorBranch" or
+            "TryCatchTryBranch" or
+            "TryCatchCatchBranch" or
+            "TryCatchFinallyBranch" or
             "SwitchCaseBranch" or
             "SwitchDefaultBranch" or
             "GuardElseBranch";
@@ -717,12 +718,32 @@ public sealed class VisualGraphToAstConverter
     /// <returns>The reconstructed try-catch statement.</returns>
     private TryCatchNode ReconstructTryCatchFactory(TopsyTurvyVisualNodeModel openerNode, BlazorDiagram diagram)
     {
+        return this.BuildTryCatch(openerNode, diagram);
+    }
+
+    /// <summary>
+    /// Builds a try-catch statement from the branches wired to its opener node.
+    /// </summary>
+    /// <remarks>
+    /// The catch and finally clauses are present only if something is wired to their Branch Out port.
+    /// </remarks>
+    /// <param name="openerNode">The opener node of the try-catch statement.</param>
+    /// <param name="diagram">The diagram containing the visual node.</param>
+    /// <returns>The reconstructed try-catch statement.</returns>
+    private TryCatchNode BuildTryCatch(TopsyTurvyVisualNodeModel openerNode, BlazorDiagram diagram)
+    {
+        bool hasCatch = GetBranchFlowTarget(openerNode, "Catch") is not null;
+        bool hasFinally = GetBranchFlowTarget(openerNode, "Finally") is not null;
+        string caughtName = string.IsNullOrWhiteSpace(openerNode.SymbolIdentifierNodeName)
+            ? "error"
+            : openerNode.SymbolIdentifierNodeName;
+
         return new()
         {
-            Operation = this.GetExpressionFromDataIn(openerNode, "Op", diagram) ?? Fallback(),
-            CaughtValueName = openerNode.SymbolIdentifierNodeName ?? string.Empty,
-            SuccessBlock = this.WalkBranchBody(openerNode, "Success", diagram),
-            ExceptionBlock = this.WalkBranchBody(openerNode, "Error", diagram),
+            TryBlock = this.WalkBranchBody(openerNode, "Try", diagram),
+            CatchBlock = hasCatch ? this.WalkBranchBody(openerNode, "Catch", diagram) : null,
+            CaughtValueName = hasCatch ? caughtName : null,
+            FinallyBlock = hasFinally ? this.WalkBranchBody(openerNode, "Finally", diagram) : null,
             Span = PlaceholderSpan,
         };
     }
@@ -895,7 +916,7 @@ public sealed class VisualGraphToAstConverter
             ProgrammeReturnNode programmeReturn when visualNode is not null => this.ReconstructProgrammeReturn(programmeReturn, visualNode, diagram),
             ReturnNode returnNode when visualNode is not null => this.ReconstructReturn(returnNode, visualNode, diagram),
             ThrowNode throwNode when visualNode is not null => this.ReconstructThrow(throwNode, visualNode, diagram),
-            TryCatchNode tryCatch when visualNode is not null => this.ReconstructTryCatch(tryCatch, visualNode, diagram),
+            TryCatchNode when visualNode is not null => this.BuildTryCatch(visualNode, diagram),
             SwitchNode switchNode when visualNode is not null => this.ReconstructSwitch(switchNode, visualNode, diagram),
             ImportNode import when visualNode is not null => ReconstructImport(import, visualNode),
             NamespaceDeclarationNode namespaceDeclaration when visualNode is not null => ReconstructNamespaceDeclaration(namespaceDeclaration, visualNode),
@@ -1244,26 +1265,6 @@ public sealed class VisualGraphToAstConverter
         {
             Value = this.GetExpressionFromDataIn(visualNode, "Value", diagram)
                 ?? this.ReconstructExpressionFromAst(original.Value, diagram),
-            Span = PlaceholderSpan,
-        };
-    }
-
-    /// <summary>
-    /// Reconstructs a try-catch statement from the original AST node, its corresponding visual node, and the diagram.
-    /// </summary>
-    /// <param name="original">The original try-catch node.</param>
-    /// <param name="visualNode">The visual node corresponding to the try-catch statement.</param>
-    /// <param name="diagram">The diagram containing visual node information.</param>
-    /// <returns>A reconstructed try-catch node.</returns>
-    private TryCatchNode ReconstructTryCatch(TryCatchNode original, TopsyTurvyVisualNodeModel visualNode, BlazorDiagram diagram)
-    {
-        return new()
-        {
-            Operation = this.GetExpressionFromDataIn(visualNode, "Op", diagram)
-                ?? this.ReconstructExpressionFromAst(original.Operation, diagram),
-            CaughtValueName = visualNode.SymbolIdentifierNodeName ?? original.CaughtValueName,
-            SuccessBlock = this.WalkBranchBody(visualNode, "Success", diagram),
-            ExceptionBlock = this.WalkBranchBody(visualNode, "Error", diagram),
             Span = PlaceholderSpan,
         };
     }

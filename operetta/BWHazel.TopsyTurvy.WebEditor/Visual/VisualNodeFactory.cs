@@ -201,32 +201,41 @@ public static class VisualNodeFactory
     {
         TopsyTurvyVisualNodeModel openerNode = MakeNode("TryCatchOpener", "WITH THE GREATEST RESPECT,", "catch: error", VisualNodeKind.ErrorHandling, position, ref nodeCounter);
         openerNode.AddPort(MakePort(openerNode, "In", VisualPortRole.FlowIn));
-        openerNode.AddPort(MakePort(openerNode, "Op", VisualPortRole.DataIn));
         
-        TopsyTurvyVisualPortModel successPort = MakePort(openerNode, "Success", VisualPortRole.BranchOut);
-        openerNode.AddPort(successPort);
+        TopsyTurvyVisualPortModel tryPort = MakePort(openerNode, "Try", VisualPortRole.BranchOut);
+        openerNode.AddPort(tryPort);
         
-        TopsyTurvyVisualPortModel errorPort = MakePort(openerNode, "Error", VisualPortRole.BranchOut);
-        openerNode.AddPort(errorPort);
+        TopsyTurvyVisualPortModel catchPort = MakePort(openerNode, "Catch", VisualPortRole.BranchOut);
+        openerNode.AddPort(catchPort);
+
+        TopsyTurvyVisualPortModel finallyPort = MakePort(openerNode, "Finally", VisualPortRole.BranchOut);
+        openerNode.AddPort(finallyPort);
 
         diagram.Nodes.Add(openerNode);
 
         const double tryCatchSpacing = 660.0;
         double headerY = position.Y + NodeLayoutContext.RowSpacing;
 
-        TopsyTurvyVisualNodeModel successHeaderNode = MakeNode("TryCatchSuccessBranch", "WITH GRATITUDE", null, VisualNodeKind.ErrorHandling, new Point(position.X - tryCatchSpacing / 2, headerY), ref nodeCounter);
-        TopsyTurvyVisualPortModel successHeaderInPort = MakePort(successHeaderNode, "In", VisualPortRole.FlowIn);
-        successHeaderNode.AddPort(successHeaderInPort);
-        successHeaderNode.AddPort(MakePort(successHeaderNode, "Out", VisualPortRole.FlowOut));
-        diagram.Nodes.Add(successHeaderNode);
-        diagram.Links.Add(new LinkModel(successPort, successHeaderInPort));
+        TopsyTurvyVisualNodeModel tryHeaderNode = MakeNode("TryCatchTryBranch", "WITH THE GREATEST RESPECT,", null, VisualNodeKind.ErrorHandling, new Point(position.X - tryCatchSpacing, headerY), ref nodeCounter);
+        TopsyTurvyVisualPortModel tryHeaderInPort = MakePort(tryHeaderNode, "In", VisualPortRole.FlowIn);
+        tryHeaderNode.AddPort(tryHeaderInPort);
+        tryHeaderNode.AddPort(MakePort(tryHeaderNode, "Out", VisualPortRole.FlowOut));
+        diagram.Nodes.Add(tryHeaderNode);
+        diagram.Links.Add(new LinkModel(tryPort, tryHeaderInPort));
 
-        TopsyTurvyVisualNodeModel errorHeaderNode = MakeNode("TryCatchErrorBranch", "MODIFIED RAPTURE,", null, VisualNodeKind.ErrorHandling, new Point(position.X + tryCatchSpacing / 2, headerY), ref nodeCounter);
-        TopsyTurvyVisualPortModel errorHeaderInPort = MakePort(errorHeaderNode, "In", VisualPortRole.FlowIn);
-        errorHeaderNode.AddPort(errorHeaderInPort);
-        errorHeaderNode.AddPort(MakePort(errorHeaderNode, "Out", VisualPortRole.FlowOut));
-        diagram.Nodes.Add(errorHeaderNode);
-        diagram.Links.Add(new LinkModel(errorPort, errorHeaderInPort));
+        TopsyTurvyVisualNodeModel catchHeaderNode = MakeNode("TryCatchCatchBranch", "MODIFIED RAPTURE,", null, VisualNodeKind.ErrorHandling, new Point(position.X, headerY), ref nodeCounter);
+        TopsyTurvyVisualPortModel catchHeaderInPort = MakePort(catchHeaderNode, "In", VisualPortRole.FlowIn);
+        catchHeaderNode.AddPort(catchHeaderInPort);
+        catchHeaderNode.AddPort(MakePort(catchHeaderNode, "Out", VisualPortRole.FlowOut));
+        diagram.Nodes.Add(catchHeaderNode);
+        diagram.Links.Add(new LinkModel(catchPort, catchHeaderInPort));
+
+        TopsyTurvyVisualNodeModel finallyHeaderNode = MakeNode("TryCatchFinallyBranch", "DONT GO,", null, VisualNodeKind.ErrorHandling, new Point(position.X + tryCatchSpacing, headerY), ref nodeCounter);
+        TopsyTurvyVisualPortModel finallyHeaderInPort = MakePort(finallyHeaderNode, "In", VisualPortRole.FlowIn);
+        finallyHeaderNode.AddPort(finallyHeaderInPort);
+        finallyHeaderNode.AddPort(MakePort(finallyHeaderNode, "Out", VisualPortRole.FlowOut));
+        diagram.Nodes.Add(finallyHeaderNode);
+        diagram.Links.Add(new LinkModel(finallyPort, finallyHeaderInPort));
 
         double closerY = headerY + NodeLayoutContext.RowSpacing;
         TopsyTurvyVisualNodeModel closerNode = MakeNode("TryCatchCloser", "THAT CONCLUDES THE MATTER.", null, VisualNodeKind.ErrorHandling, new Point(position.X, closerY), ref nodeCounter);
@@ -237,7 +246,7 @@ public static class VisualNodeFactory
         openerNode.PairedCloserId = closerNode.Id;
         closerNode.PairedOpenerId = openerNode.Id;
 
-        return [openerNode, successHeaderNode, errorHeaderNode, closerNode];
+        return [openerNode, tryHeaderNode, catchHeaderNode, finallyHeaderNode, closerNode];
     }
 
     /// <summary>
