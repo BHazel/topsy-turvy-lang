@@ -224,11 +224,11 @@
         },
         {
           "name": "keyword.control.exception.topsy",
-          "match": "(?i)\\bWITH\\s+GRATITUDE\\b"
+          "match": "(?i)\\bMODIFIED\\s+RAPTURE,?"
         },
         {
           "name": "keyword.control.exception.topsy",
-          "match": "(?i)\\bMODIFIED\\s+RAPTURE,?"
+          "match": "(?i)\\bDONT\\s+GO,"
         },
         {
           "name": "keyword.control.exception.topsy",

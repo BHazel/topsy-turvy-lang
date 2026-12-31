@@ -8,7 +8,7 @@ endif
 let b:did_indent = 1
 
 setlocal indentexpr=TopsyTurvyIndent(v:lnum)
-setlocal indentkeys=o,O,0=THE\ CURTAIN,0=MY\ DUTY\ IS\ DISCHARGED.,0=THE\ TERM\ EXPIRES.,0=THAT\ CONCLUDES,0=SO\ MUCH\ FOR\ THAT.,0=NOTHING\ COULD,0=UNDER\ ORDERS.,0=OR\\,\ IF\ NOT\\,,0=OTHERWISE\\,,0=WHEN\ ACTING\ AS,0=FAILING\ ALL,0=WITH\ GRATITUDE,0=MODIFIED\ RAPTURE
+setlocal indentkeys=o,O,0=THE\ CURTAIN,0=MY\ DUTY\ IS\ DISCHARGED.,0=THE\ TERM\ EXPIRES.,0=THAT\ CONCLUDES,0=SO\ MUCH\ FOR\ THAT.,0=NOTHING\ COULD,0=UNDER\ ORDERS.,0=OR\\,\ IF\ NOT\\,,0=OTHERWISE\\,,0=WHEN\ ACTING\ AS,0=FAILING\ ALL,0=MODIFIED\ RAPTURE,0=DONT\ GO\\,
 let b:undo_indent = 'setlocal indentexpr< indentkeys<'
 
 if exists('*TopsyTurvyIndent')
@@ -23,7 +23,7 @@ let s:pre_decrease_1 = ['THE CURTAIN RISES.', 'MY DUTY IS DISCHARGED.', 'THE TER
       \ 'THAT CONCLUDES THE MATTER.']
 let s:pre_decrease_2 = ['SO MUCH FOR THAT.', 'NOTHING COULD BE MORE SATISFACTORY.', 'UNDER ORDERS.']
 let s:mid_block = ['OR, IF NOT,', 'OTHERWISE,', 'WHEN ACTING AS', 'FAILING ALL OF THE ABOVE,',
-      \ 'WITH GRATITUDE', 'MODIFIED RAPTURE']
+      \ 'MODIFIED RAPTURE', 'DONT GO,']
 
 " Tests whether a line begins with a keyword phrase.
 "

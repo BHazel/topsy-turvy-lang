@@ -67,8 +67,8 @@ syntax match topsyNamespaceName /\%(\<SUMMON\_s\+\)\@<=[A-Za-z][A-Za-z0-9_-]*\ze
 syntax match topsyException /\<THE\_s\+LAW\_s\+IS\>/
 syntax match topsyException /\<A\_s\+HIDEOUS\_s\+CURSE\_s\+ON\>/
 syntax match topsyException /\<WITH\_s\+THE\_s\+GREATEST\_s\+RESPECT,/
-syntax match topsyException /\<WITH\_s\+GRATITUDE\>/
 syntax match topsyException /\<MODIFIED\_s\+RAPTURE,\=/
+syntax match topsyException /\<DONT\_s\+GO,/
 syntax match topsyException /\<THAT\_s\+CONCLUDES\_s\+THE\_s\+MATTER\./
 
 " Loops.
