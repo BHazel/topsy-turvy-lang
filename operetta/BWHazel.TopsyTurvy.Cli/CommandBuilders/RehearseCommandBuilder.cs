@@ -71,7 +71,7 @@ public static class RehearseCommandBuilder
         {
             if (!tiptoe)
             {
-                PanelHelper.WriteSuccess("Rehearsal Over!", "[lightgreen_1]Oh Joy, Oh Rapture Unforseen[/]");
+                PanelHelper.WriteSuccess("Rehearsal Over!", "[lightgreen_1]Oh Joy, Oh Rapture Unforeseen[/]");
             }
 
             return 0;
