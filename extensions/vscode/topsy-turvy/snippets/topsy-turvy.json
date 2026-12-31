@@ -29,20 +29,22 @@
   "Ascending Loop": {
     "prefix": "loopup",
     "body": [
-      "BY A LEGAL FICTION ASCENDING ${1:i} UNTIL ${2:10}",
+      "PRAY WELCOME ${1:index} AS A PEER BEING ${2:1}",
+      "BY A LEGAL FICTION ASCENDING ${1:index} UNTIL ALIKE ${1:index} AND ${3:10}",
       "\t${0:-- body --}",
       "THE TERM EXPIRES."
     ],
-    "description": "Ascending (counting-up) loop."
+    "description": "Ascending (counting-up) loop. Remove the PRAY WELCOME line if the loop variable is already declared."
   },
   "Descending Loop": {
     "prefix": "loopdown",
     "body": [
-      "BY A LEGAL FICTION DESCENDING ${1:i} UNTIL ${2:0}",
+      "PRAY WELCOME ${1:index} AS A PEER BEING ${2:10}",
+      "BY A LEGAL FICTION DESCENDING ${1:index} UNTIL ALIKE ${1:index} AND ${3:0}",
       "\t${0:-- body --}",
       "THE TERM EXPIRES."
     ],
-    "description": "Descending (counting-down) loop."
+    "description": "Descending (counting-down) loop. Remove the PRAY WELCOME line if the loop variable is already declared."
   },
   "Whilst Loop": {
     "prefix": "whilst",
@@ -56,19 +58,33 @@
   "Variable Declaration": {
     "prefix": "var",
     "body": [
-      "PRAY WELCOME ${1:name} AS A ${2|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE,NAUGHT|} BEING ${0:value}"
+      "PRAY WELCOME ${1:name} AS A ${2|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE|} BEING ${0:0}"
     ],
-    "description": "Variable declaration. Remove 'BEING ${0:value}' for a declaration with no initial value."
+    "description": "Variable declaration. Remove 'BEING ${0:0}' for a declaration with no initial value."
+  },
+  "Array Declaration": {
+    "prefix": "vararray",
+    "body": [
+      "PRAY WELCOME ${1:name} AS A LITTLE LIST OF ${2|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE|} BEING ${3:0} AND ${0:0} IF YOU PLEASE."
+    ],
+    "description": "Array declaration. For an empty array of a fixed size, replace the BEING clause and put the size before the element type: LITTLE LIST OF 10 PEER."
+  },
+  "Pointer Declaration": {
+    "prefix": "varpointer",
+    "body": [
+      "PRAY WELCOME ${1:name} AS A GALLERY PICTURE OF ${2|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE|} BEING GALLERY PICTURE TO ${0:variable}"
+    ],
+    "description": "Pointer declaration. The variable pointed to must have the same type; use BEING NAUGHT for a pointer which is not yet assigned."
   },
   "Function Declaration": {
     "prefix": "func",
     "body": [
-      "IT IS MY DUTY TO PERFORM ${1:name} UNDER THE TERMS OF ${2:param}",
-      "\t${3:-- body --}",
-      "\tAND SO I FIND ${4:result}",
+      "IT IS MY DUTY TO PERFORM ${1:name} UNDER THE TERMS OF ${2:param} AS A ${3|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE|} TO FIND ${4|PEER,STANDING PEER,CHANCELLOR,STANDING CHANCELLOR,PIRATE,STANDING PIRATE,SAUSAGE-ROLL,STANDING SAUSAGE-ROLL,FATHOM,FOOT,YARN,STITCH,DECREE|}",
+      "\t${5:-- body --}",
+      "\tAND SO I FIND ${0:${2:param}}",
       "MY DUTY IS DISCHARGED."
     ],
-    "description": "Function declaration. Replace 'UNDER THE TERMS OF ${2:param}' with 'UNDER NO OBLIGATION' for a no-parameter function."
+    "description": "Function declaration. Replace the UNDER THE TERMS OF clause with 'UNDER NO OBLIGATION' for a no-parameter function. Remove TO FIND and AND SO I FIND for a function which returns nothing."
   },
   "Guard Clause": {
     "prefix": "guard",
