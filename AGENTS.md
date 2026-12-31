@@ -106,6 +106,7 @@ The following keywords appeared in earlier drafts and versions of the language a
 | `VERITY` (type name) | `DECREE` | Boolean type |
 | `WIN` | `VERITY` | Boolean true literal |
 | `FAIL` | `NAY` | Boolean false literal |
+| `WITH GRATITUDE` | *(removed)* | Try/catch success handler (removed; write the statements in the try block after the guarded ones) |
 | `IS HENCEFORTH A` | `AS IT WERE` | In-place type cast (removed in v0.5.0; use expression cast `AS IT WERE <expr> AS A <type>` instead) |
 | `JUST SO` | *(removed)* | Implicit result variable (removed in v0.5.0; standalone expression statements now produce a warning) |
 

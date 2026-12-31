@@ -816,37 +816,48 @@ A HIDEOUS CURSE ON <value>
 ### Catching
 
 ```topsy
-WITH THE GREATEST RESPECT, <operation>
-  WITH GRATITUDE
-    <success block>
-  MODIFIED RAPTURE, <name>
-    <exception block>
+WITH THE GREATEST RESPECT,
+  <try block>
+MODIFIED RAPTURE, <name>
+  <catch block>
+DONT GO,
+  <finally block>
 THAT CONCLUDES THE MATTER.
 ```
 
-- `WITH THE GREATEST RESPECT, <operation>` — wraps a potentially-failing operation; catches any exception raised by `A HIDEOUS CURSE ON` within `<operation>`
-- `WITH GRATITUDE` — the success handler; entered when no exception is raised
-- `MODIFIED RAPTURE, <name>` — the exception handler; from *The Pirates of Penzance*: Mabel's "Oh joy! Oh rapture! — *modified* rapture!" upon learning the bad news; the named binding is required — the cursed value is auto-declared as `<name>` with type `YARN`, scoped to the exception block (no prior `PRAY WELCOME` required)
+- `WITH THE GREATEST RESPECT,` — opens the try block; its statements are executed in order until one of them raises a curse
+- `MODIFIED RAPTURE, <name>` — the catch block, entered when a curse is raised in the try block; from *The Mikado*: Nanki-Poo's "*Modified* rapture!" upon learning that Yum-Yum does not love her guardian, Ko-Ko, whom she is nevertheless to marry; the named binding is required — the cursed value is auto-declared as `<name>` with type `YARN`, scoped to the catch block (no prior `PRAY WELCOME` required)
+- `DONT GO,` — the finally block, executed however the matter is left; from *Iolanthe*: the fairies' refrain of "Don't go!" to Lords Mountararat and Tolloller, as the company is not permitted to depart until it has been performed
 - `THAT CONCLUDES THE MATTER.` — closes the block
+
+**Rules:**
+
+- The `MODIFIED RAPTURE` and `DONT GO,` clauses are each optional, but at least one must be present.  When both are present, `MODIFIED RAPTURE` comes first.
+- Without a `MODIFIED RAPTURE` clause a curse continues to any enclosing block.  A `MODIFIED RAPTURE` clause with no statements discards it.
+- `MODIFIED RAPTURE` catches curses raised by `A HIDEOUS CURSE ON` and `THE LAW IS` only.  Other runtime errors, such as division by zero, are not caught.
+- The `DONT GO,` block is executed after the try block completes, after the catch block completes, while a curse or runtime error is on its way out of the block, and when the try or catch block returns, breaks or continues.
+- A curse raised within the `DONT GO,` block replaces any curse already on its way out.
+- Within the `DONT GO,` block, `AND SO I FIND` and `MY DUTY IS PREMATURELY DISCHARGED.` are type errors, as are `THAT WILL DO.` and `ONCE MORE.` which would leave the block.  Loops and switches wholly within it behave as usual.
+- Each of the three blocks has its own scope.
 
 **Example:**
 
 ```topsy
-IT IS MY DUTY TO PERFORM checked_divide UNDER THE TERMS OF a AS A PEER AND b AS A PEER TO FIND PEER
-  SHOULD IT TRANSPIRE THAT ALIKE b AND 0
+IT IS MY DUTY TO PERFORM checked_divide UNDER THE TERMS OF dividend AS A PEER AND divisor AS A PEER TO FIND PEER
+  SHOULD IT TRANSPIRE THAT ALIKE divisor AND 0
     QUITE SO.
       A HIDEOUS CURSE ON "Division by zero — the Pirate King is most displeased."
   SO MUCH FOR THAT.
-  AND SO I FIND QUOTIENT OF a AND b
+  AND SO I FIND QUOTIENT OF dividend AND divisor
 MY DUTY IS DISCHARGED.
 
-PRAY WELCOME result AS A PEER
-WITH THE GREATEST RESPECT, SUMMON checked_divide WITH 10 AND 0 IF YOU PLEASE.
-  WITH GRATITUDE
-    result IS APPOINTED SUMMON checked_divide WITH 10 AND 2 IF YOU PLEASE.
-    BEHOLD WOVEN OF "Result: " AND result IF YOU PLEASE.
-  MODIFIED RAPTURE, Grievance
-    BEHOLD WOVEN OF "A curse has been invoked: " AND Grievance IF YOU PLEASE.
+WITH THE GREATEST RESPECT,
+  PRAY WELCOME result AS A PEER BEING SUMMON checked_divide WITH 10 AND 0 IF YOU PLEASE.
+  BEHOLD WOVEN OF "Result: " AND result IF YOU PLEASE.
+MODIFIED RAPTURE, Grievance
+  BEHOLD WOVEN OF "A curse has been invoked: " AND Grievance IF YOU PLEASE.
+DONT GO,
+  BEHOLD "The ledger is closed."
 THAT CONCLUDES THE MATTER.
 ```
 
@@ -869,11 +880,11 @@ THE LAW IS PRE-ADAMITE score AND 0 THAT "Score must be positive"
 
 ```topsy
 ASIDE: Assert with a caught exception
-WITH THE GREATEST RESPECT, SUMMON validate WITH score IF YOU PLEASE.
-  WITH GRATITUDE
-    BEHOLD "Validation passed"
-  MODIFIED RAPTURE, err
-    BEHOLD WOVEN OF "Validation failed: " AND err IF YOU PLEASE.
+WITH THE GREATEST RESPECT,
+  SUMMON validate WITH score IF YOU PLEASE.
+  BEHOLD "Validation passed"
+MODIFIED RAPTURE, err
+  BEHOLD WOVEN OF "Validation failed: " AND err IF YOU PLEASE.
 THAT CONCLUDES THE MATTER.
 ```
 
@@ -1280,8 +1291,8 @@ PRAY WELCOME OldSum AS A PEER
 | `WITH DUTY <name>`                               | Fully-qualified call target | Echoes `IT IS MY DUTY TO PERFORM`; in a fully-qualified `SUMMON`, marks the end of the namespace path and the start of the function name |
 | `A HIDEOUS CURSE ON`                             | Throw exception             | *Ruddigore* — the Murgatroyd ancestral curse; raises an exception with the given `YARN` value; a non-`YARN` value is a type error; terminates programme if uncaught |
 | `WITH THE GREATEST RESPECT,`                     | Try block                   | Victorian preamble acknowledging things may go awry                               |
-| `WITH GRATITUDE`                                 | Success handler             | —                                                                                 |
-| `MODIFIED RAPTURE, <name>`                       | Exception handler           | *Pirates of Penzance* — Mabel: "Oh joy! Oh rapture! — *modified* rapture!"; the named binding is **mandatory**; auto-declares `<name>` as a `YARN` variable scoped to the exception block |
+| `MODIFIED RAPTURE, <name>`                       | Exception handler           | *The Mikado* — Nanki-Poo: "*Modified* rapture!"; the named binding is **mandatory**; auto-declares `<name>` as a `YARN` variable scoped to the catch block |
+| `DONT GO,`                                       | Finally block               | *Iolanthe* — the fairies: "Don't go!"; optional; executed however the block is left; no return, or break or continue out of it |
 | `THAT CONCLUDES THE MATTER.`                     | End try/catch               | —                                                                                 |
 | `THE LAW IS <condition> THAT <error-message>`    | Assert statement            | The Mikado and Lord Chancellor as ultimate arbiters of law; `<condition>` must be `DECREE`, `<error-message>` must be `YARN`; if `NAY`, throws with the error message as payload |
 | `THAT`                                           | Assert separator            | Structural separator between condition and error message within `THE LAW IS`; not in the keyword completion list |

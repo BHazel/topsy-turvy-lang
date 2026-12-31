@@ -282,10 +282,15 @@ AssertStatement    = "THE LAW IS", Expression, "THAT", Expression ;
    as the payload — same mechanism as A HIDEOUS CURSE ON.  THAT is a structural separator and is not
    listed in KeywordData to avoid polluting the LSP completion list. *)
 
-TryCatchBlock      = "WITH THE GREATEST RESPECT,", Expression,
-                    "WITH GRATITUDE", StatementList,
-                    "MODIFIED RAPTURE,", Identifier, StatementList,
+TryCatchBlock      = "WITH THE GREATEST RESPECT,", StatementList,
+                    ( CatchClause, [ FinallyClause ] | FinallyClause ),
                     "THAT CONCLUDES THE MATTER." ;
+(* The catch and finally clauses are each optional, but at least one must be present.
+   A return, or a break or continue which would leave the block, is a type error within FinallyClause. *)
+
+CatchClause        = "MODIFIED RAPTURE,", Identifier, StatementList ;
+
+FinallyClause      = "DONT GO,", StatementList ;
 
 (*----------------------------------------------------------------------------*)
 (* Miscellaneous                                                               *)
