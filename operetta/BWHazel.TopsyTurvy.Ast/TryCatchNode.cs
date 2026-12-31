@@ -94,6 +94,11 @@ public class TryCatchNode : Statement
     public string? CaughtValueName { get; init; }
 
     /// <summary>
+    /// Gets or initialises the location of the caught value name alone, or <c>null</c> if it has no source position.
+    /// </summary>
+    public SourceSpan? CaughtValueNameSpan { get; init; }
+
+    /// <summary>
     /// Gets or initialises the block of statements which always executes at the end of the block, or <c>null</c> if there is no finally clause.
     /// </summary>
     public IReadOnlyList<Statement>? FinallyBlock { get; init; }

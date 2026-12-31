@@ -317,6 +317,7 @@ public class SymbolTable
                 break;
             case TryCatchNode tryCatch:
                 CollectFromStatements(tryCatch.TryBlock, collectedSymbols, functionOverloads, sourceLines);
+                AddCaughtValue(tryCatch, collectedSymbols);
                 CollectFromStatements(tryCatch.CatchBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
                 CollectFromStatements(tryCatch.FinallyBlock ?? [], collectedSymbols, functionOverloads, sourceLines);
                 break;
@@ -352,6 +353,33 @@ public class SymbolTable
             DefinitionLine = declaration.NameSpan.Start.Line,
             DefinitionColumn = declaration.NameSpan.Start.Column,
             Documentation = FindDocumentationComment(sourceLines, declaration.NameSpan.Start.Line)
+        };
+    }
+
+    /// <summary>
+    /// Adds the variable bound by a catch clause to the collected symbol information.
+    /// </summary>
+    /// <remarks>
+    /// The variable is declared by the clause itself, so it has no declaration node.  If the name already exists,
+    /// it is not added again.
+    /// </remarks>
+    /// <param name="tryCatch">The try-catch node which may have a catch clause.</param>
+    /// <param name="collectedSymbols">The dictionary to collect symbol information into.</param>
+    private static void AddCaughtValue(TryCatchNode tryCatch, Dictionary<string, SymbolInfo> collectedSymbols)
+    {
+        if (tryCatch.CaughtValueName is null || collectedSymbols.ContainsKey(tryCatch.CaughtValueName))
+        {
+            return;
+        }
+
+        collectedSymbols[tryCatch.CaughtValueName] = new SymbolInfo()
+        {
+            Name = tryCatch.CaughtValueName,
+            Kind = SymbolKind.Variable,
+            TypeDisplayName = Keywords.TypeNames.Yarn,
+            DeclaredType = new ScalarType(LiteralType.String),
+            DefinitionLine = tryCatch.CaughtValueNameSpan?.Start.Line ?? 0,
+            DefinitionColumn = tryCatch.CaughtValueNameSpan?.Start.Column ?? 0
         };
     }
 

@@ -752,4 +752,21 @@ public class SymbolTableTests
         ParseResult result = this.parser.TryParse(source);
         return SymbolTable.Build(result.Program!, source);
     }
+
+    /// <summary>
+    /// Tests that the <see cref="SymbolTable.Build"/> method collects the caught value of a catch clause as a variable positioned at its name.
+    /// </summary>
+    [Fact]
+    public void Build_WithCatchClause_CollectsCaughtValue()
+    {
+        SymbolTable table = this.BuildTable("HARK! \"Test\"\nWITH THE GREATEST RESPECT,\n  BEHOLD 1\nMODIFIED RAPTURE, Grievance\n  BEHOLD Grievance\nTHAT CONCLUDES THE MATTER.\nFINALE.");
+
+        table.TryGetSymbol("Grievance", out SymbolInfo? info);
+
+        info.ShouldNotBeNull();
+        info.Kind.ShouldBe(SymbolKind.Variable);
+        info.TypeDisplayName.ShouldBe("YARN");
+        info.DefinitionLine.ShouldBe(4);
+        info.DefinitionColumn.ShouldBe(19);
+    }
 }

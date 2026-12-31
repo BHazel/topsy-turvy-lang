@@ -449,4 +449,17 @@ public class SourceAnalyserTests
         string[] lines = source.Split('\n');
         return SourceAnalyser.CountOccurrences(lines, word, excludeLineIndex);
     }
+
+    /// <summary>
+    /// Tests that the <see cref="SourceAnalyser.FindCaughtValueNames"/> method finds a name in a block which is not closed, ignoring comments.
+    /// </summary>
+    [Fact]
+    public void FindCaughtValueNames_WithUnclosedBlock_ReturnsNamesOutsideComments()
+    {
+        string source = "(ASIDE, AT SOME LENGTH:\nMODIFIED RAPTURE, Hidden\nEND OF ASIDE.)\nWITH THE GREATEST RESPECT,\nMODIFIED RAPTURE, Grievance\n  BEHOLD Gri";
+
+        IReadOnlyList<string> names = SourceAnalyser.FindCaughtValueNames(source);
+
+        names.ShouldHaveSingleItem().ShouldBe("Grievance");
+    }
 }

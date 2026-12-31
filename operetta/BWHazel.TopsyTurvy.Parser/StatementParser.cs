@@ -1114,11 +1114,15 @@ public static class StatementParser
     /// <summary>
     /// Parses the catch clause of an exception-handling block.
     /// </summary>
-    private static readonly TextParser<(string Name, Statement[] Block)> CatchClause =
+    private static readonly TextParser<(string Name, SourceSpan NameSpan, Statement[] Block)> CatchClause =
         from _ in Character.EqualTo(',')
-        from caughtName in Ws(Lexer.Identifier)
+        from caughtName in Ws(
+            from nameStartOffset in CurrentOffset
+            from name in Lexer.Identifier
+            from nameEndOffset in CurrentOffset
+            select (Text: name, Span: BuildSpan(nameStartOffset, nameEndOffset)))
         from catchBlock in WsMany(Parse.Ref(() => Statement!))
-        select (caughtName, catchBlock.ToArray());
+        select (caughtName.Text, caughtName.Span, catchBlock.ToArray());
 
     /// <summary>
     /// Fails at the current position, naming the clauses one of which an exception-handling block requires.
@@ -1142,8 +1146,8 @@ public static class StatementParser
             .Try()
             .OptionalOrDefault(false)
         from catchClause in hasCatch
-            ? CatchClause.Select(clause => ((string Name, Statement[] Block)?)clause)
-            : Parse.Return(((string Name, Statement[] Block)?)null)
+            ? CatchClause.Select(clause => ((string Name, SourceSpan NameSpan, Statement[] Block)?)clause)
+            : Parse.Return(((string Name, SourceSpan NameSpan, Statement[] Block)?)null)
         from hasFinally in Ws(Lexer.Keyword("DONT GO,"))
             .Select(_ => true)
             .Try()
@@ -1161,6 +1165,7 @@ public static class StatementParser
             TryBlock = [.. tryBlock],
             CatchBlock = catchClause?.Block,
             CaughtValueName = catchClause?.Name,
+            CaughtValueNameSpan = catchClause?.NameSpan,
             FinallyBlock = finallyBlock,
             Span = BuildSpan(startOffset, endOffset)
         };

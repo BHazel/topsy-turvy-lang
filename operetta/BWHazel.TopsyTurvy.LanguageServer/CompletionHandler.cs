@@ -108,11 +108,21 @@ public class CompletionHandler(DocumentStateManager documentStateManager)
 
                 items.AddRange(scopedFunctionItems);
             }
-            else if (state?.SymbolTable is not null)
+            else if (state is not null)
             {
-                IEnumerable<SymbolInfo> allSymbols = state.SymbolTable.AllSymbols()
+                IEnumerable<SymbolInfo> caughtValues = SourceAnalyser.FindCaughtValueNames(source)
+                    .Select(name => new SymbolInfo()
+                    {
+                        Name = name,
+                        Kind = TopsyTurvySymbolKind.Variable,
+                        TypeDisplayName = Keywords.TypeNames.Yarn
+                    });
+
+                IEnumerable<SymbolInfo> allSymbols = (state.SymbolTable?.AllSymbols() ?? [])
                     .Where(symbol => symbol.Kind != TopsyTurvySymbolKind.Namespace)
-                    .Concat(this.documentStateManager.GetImportedFunctionSymbols(request.TextDocument.Uri));
+                    .Concat(this.documentStateManager.GetImportedFunctionSymbols(request.TextDocument.Uri))
+                    .Concat(caughtValues)
+                    .DistinctBy(symbol => symbol.Name, StringComparer.OrdinalIgnoreCase);
 
                 IEnumerable<CompletionItem> symbolItems = allSymbols
                     .Where(symbol => lastWord.Length == 0
